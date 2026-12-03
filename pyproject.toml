@@ -26,14 +26,16 @@ dev = [
 ]
 
 [tool.setuptools]
-package-dir = { "" = "backend" }
+package-dir = { "" = "backend/src" }
 
 [tool.setuptools.packages.find]
-where = ["backend"]
+where = ["backend/src"]
 
 [tool.pytest.ini_options]
-pythonpath = ["backend"]
-testpaths = ["tests"]
+# "backend/src" puts the swarmos package on the path; "backend" makes the
+# tests package itself importable, which the shared conftest helpers rely on.
+pythonpath = ["backend/src", "backend"]
+testpaths = ["backend/tests"]
 addopts = "-q --strict-markers"
 # Test cases are named should_<ExpectedBehavior>_When_<StateOrCondition>, per the
 # naming standard in section 7 of the architecture document, so the default

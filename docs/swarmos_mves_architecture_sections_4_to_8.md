@@ -424,7 +424,7 @@ Three guaranteed properties, each with a test: no node transmits while projected
 | Rung | Configuration | Time on air | Sensitivity | Frame layout | Per-node update rate at N=32 |
 | --- | --- | --- | --- | --- | --- |
 | 0 | SF7 @ 1625 kHz | 3.958 ms | −103 dBm | 12.5 ms slots | 2.5 Hz |
-| 1 | SF8 @ 1625 kHz | 7.129 ms | −114 dBm | 12.5 ms slots | 2.5 Hz |
+| 1 | SF8 @ 1625 kHz | 7.129 ms | −106 dBm | 12.5 ms slots | 2.5 Hz |
 | 2 | SF12 @ 203.125 kHz | 811.638 ms | **−132 dBm** | `long_range_frame_layout`, 1000 ms slots | **0.031 Hz** |
 
 Rung 2 buys 29 dB of sensitivity for an 80× loss in update rate, and the layout switch is declared at assembly, not improvised at run time. SF9 and above at 12.5 ms are unreachable by construction, and a scenario that asks for them is rejected.
