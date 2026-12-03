@@ -1,0 +1,7 @@
+# Radxa Zero 3W / Rockchip RK3566
+companion_computer:
+  npu_throughput_tera_operations_per_second: 0.8
+  visual_inference_rate_bounds_hz: [15.0, 20.0]
+  visual_inference_latency_bounds_ns: [50000000, 66700000]
+  visual_detector_cadence_hz: 16.0      # 62.5 ms, an exact multiple of the base tick
+  avionics_power_watts: 4.5

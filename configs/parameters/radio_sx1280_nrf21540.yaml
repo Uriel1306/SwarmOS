@@ -1,0 +1,26 @@
+# Semtech SX1280 Rev 3.2 + Nordic nRF21540 v1.1
+# Every value traces to a datasheet. Derived values are marked.
+radio_transceiver:
+  carrier_frequency_hz: 2.44e9
+  transmit_power_dbm: 20.0              # nRF21540 power amplifier
+  receiver_noise_figure_db: 2.5         # nRF21540 low noise amplifier
+  channel_bandwidths_hz: [203125.0, 406250.0, 812500.0, 1625000.0]
+  default_spreading_factor: 7
+  default_channel_bandwidth_hz: 1625000.0
+  long_range_spreading_factor: 12
+  long_range_channel_bandwidth_hz: 203125.0
+  state_packet_size_bytes: 16
+  coding_rate_denominator_counts: 5     # 4/5
+  preamble_symbol_counts: 8
+  is_explicit_header_enabled: true
+  transceiver_turnaround_delay_bounds_ns: [20000, 60000]
+  receiver_sensitivity_floors_dbm:
+    spreading_factor_7:  {bandwidth_203125_hz: -122.0, bandwidth_1625000_hz: -103.0}
+    spreading_factor_8:  {bandwidth_203125_hz: -125.0, bandwidth_1625000_hz: -106.0}
+    spreading_factor_12: {bandwidth_203125_hz: -132.0, bandwidth_1625000_hz: -118.0}
+# DERIVED, recorded here so a reviewer can check the arithmetic without running code:
+#   thermal_noise_floor_dbm(203125 hz)  = -174 + 10*log10(203125)  + 2.5 = -118.42
+#   thermal_noise_floor_dbm(1625000 hz) = -174 + 10*log10(1625000) + 2.5 = -109.39
+#   time_on_air_ns(sf7,  1625000 hz, 16 bytes) =   3958000   -> fits a 12.5 ms slot
+#   time_on_air_ns(sf12,  203125 hz, 16 bytes) = 811638000   -> 65x the slot, needs
+#                                                               long_range_frame_layout

@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---------------------------------------------------------------------------
+# SwarmOS
+# ---------------------------------------------------------------------------
+# Frontend toolchain
+node_modules/
+frontend/dist/
+
+# Simulation outputs: telemetry parquet, replay logs, generated figures.
+# Regenerable from a scenario yaml plus its global seed, so never committed.
+artifacts/

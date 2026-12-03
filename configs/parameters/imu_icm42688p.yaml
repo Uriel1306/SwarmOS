@@ -1,0 +1,13 @@
+# TDK InvenSense ICM-42688-P
+inertial_measurement_unit:
+  sample_rate_hz: 400.0
+  gyroscope_noise_density_radps_per_sqrt_hz: 2.7e-4
+  accelerometer_noise_density_mps2_per_sqrt_hz: 6.9e-4
+  angle_random_walk_rad_per_sqrt_second: 2.7e-4
+  velocity_random_walk_mps_per_sqrt_second: 6.9e-4
+  gyroscope_bias_instability_radps: 1.1e-4
+  accelerometer_bias_instability_mps2: 9.8e-4
+  gyroscope_scale_factor_drift_fractions: 0.001
+  accelerometer_scale_factor_drift_fractions: 0.005
+  gyroscope_saturation_radps: 34.9      # 2000 dps
+  accelerometer_saturation_mps2: 156.9  # 16 g

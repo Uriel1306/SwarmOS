@@ -1,0 +1,13 @@
+# Milestone 1 scenario: deterministic kinematics, no radio physics.
+scenario:
+  scenario_identifier: sixteen_node_line_formation
+  drone_count_counts: 16
+  formation_spacing_meters: 10.0
+  initial_altitude_meters: -50.0        # north-east-down, so negative is up
+  global_seed: 20261203
+  frame_counts: 800                     # 10.0 s of simulated time at 12.5 ms per frame
+airframe:
+  acceleration_time_constant_seconds: 0.30
+  maximum_speed_mps: 20.0
+  maximum_acceleration_mps2: 8.0
+  collision_radius_meters: 0.35

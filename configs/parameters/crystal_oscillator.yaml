@@ -1,0 +1,10 @@
+# Temperature-compensated crystal oscillator, typical commercial part
+crystal_oscillator:
+  initial_offset_bound_ns: 50000
+  skew_bound_ppm: 2.0
+  skew_random_walk_intensity_ppm_per_sqrt_second: 1.0e-3
+  temperature_coefficient_ppm_per_kelvin: 0.05
+  tick_quantisation_ns: 16
+# DERIVED: at 2 ppm, holdover drift over the 2.0 s link fallback timeout is 4 us, and
+# projected offset error reaches the 250 us half-guard threshold only after 125 s. The
+# binding constraint on the 2.0 s timeout is therefore link margin, not clock drift.

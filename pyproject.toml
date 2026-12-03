@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "swarmos"
+version = "0.1.0"
+description = "SwarmOS Simulation Engine - deterministic nanosecond-semantic drone swarm simulation (minimal viable engineering subset)"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.0",
+    "numba>=0.61",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+server = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+]
+analysis = [
+    "pyarrow>=17.0",
+]
+dev = [
+    "pytest>=8.0",
+]
+
+[tool.setuptools]
+package-dir = { "" = "backend" }
+
+[tool.setuptools.packages.find]
+where = ["backend"]
+
+[tool.pytest.ini_options]
+pythonpath = ["backend"]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+# Test cases are named should_<ExpectedBehavior>_When_<StateOrCondition>, per the
+# naming standard in section 7 of the architecture document, so the default
+# "test_*" collection pattern has to be replaced rather than extended.
+python_functions = ["should_*"]
+markers = [
+    "physics_validation: compares against a closed-form or datasheet reference",
+    "performance: throughput and zero-allocation budgets",
+]
+filterwarnings = ["error::RuntimeWarning"]
