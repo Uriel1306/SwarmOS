@@ -213,6 +213,47 @@ def resolve_packet_delivery(
     return delivered_counts, dropped_counts
 
 
+def count_reception_opportunities(registry, transmitter_index: int) -> int:
+    """How many live neighbours a broadcast could have reached.
+
+    One broadcast creates one reception opportunity per live neighbour, and the
+    conservation invariant is stated over opportunities rather than over packets:
+    ``delivered + dropped`` must equal the opportunities created. Counting
+    transmissions on one side and receptions on the other is the mistake this
+    function exists to prevent.
+    """
+    drone_count_counts = int(registry.active_drone_count_counts[0])
+    opportunity_counts = 0
+    for receiver_index in range(drone_count_counts):
+        if receiver_index == transmitter_index:
+            continue
+        if registry.is_alive_flags[receiver_index] == 0:
+            continue
+        opportunity_counts += 1
+    return opportunity_counts
+
+
+def record_collision_losses(registry, transmitter_index: int) -> int:
+    """Account every opportunity of a transmission lost to collision.
+
+    A collided transmission reaches nobody, but its opportunities still existed and
+    must be classified, or the invariant silently loses them. They are recorded as
+    dropped with ``LOST_TO_COLLISION``, which keeps "lost to a contended slot" and
+    "lost to margin" as the distinct findings they are.
+    """
+    drone_count_counts = int(registry.active_drone_count_counts[0])
+    dropped_counts = 0
+    for receiver_index in range(drone_count_counts):
+        if receiver_index == transmitter_index or registry.is_alive_flags[receiver_index] == 0:
+            continue
+        registry.pair_packet_drop_cause_codes[transmitter_index, receiver_index] = int(
+            PacketDropCause.LOST_TO_COLLISION
+        )
+        dropped_counts += 1
+    registry.dropped_packet_counts[transmitter_index] += dropped_counts
+    return dropped_counts
+
+
 def compute_packet_outcomes(registry, parameter_tables) -> None:
     """Fill both margins and the error probability for every pair."""
     compute_link_margins(

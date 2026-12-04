@@ -37,6 +37,27 @@ def jitter_workspace() -> np.ndarray:
     return np.zeros(3, dtype=np.float64)
 
 
+def build_pair_registry(
+    separation_meters: float = 100.0,
+    is_vertical_separation: bool = False,
+) -> EntityComponentRegistry:
+    """Two nodes a known distance apart, for link-budget arithmetic.
+
+    Horizontal by default, because a vertical pair sits in the dipole null and its
+    received power is dominated by the pattern rather than by the path loss. The
+    vertical case is selected explicitly by the one test that is about the null.
+    """
+    registry = EntityComponentRegistry()
+    registry.spawn_drone(spawn_timestamp_ns=0, position_meters=(0.0, 0.0, -50.0))
+    second_position_meters = (
+        (0.0, 0.0, -50.0 - separation_meters)
+        if is_vertical_separation
+        else (separation_meters, 0.0, -50.0)
+    )
+    registry.spawn_drone(spawn_timestamp_ns=0, position_meters=second_position_meters)
+    return registry
+
+
 def build_single_node_registry(
     acceleration_time_constant_seconds: float = 0.30,
     maximum_speed_mps: float = 1.0e6,
