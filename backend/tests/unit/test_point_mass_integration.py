@@ -38,6 +38,9 @@ def _step_registry(registry, step_counts: int, step_duration_seconds=_STEP_DURAT
             registry.is_alive_flags,
             int(registry.active_drone_count_counts[0]),
             step_duration_seconds,
+            registry.wind_velocities_mps,
+            registry.control_accelerations_mps2,
+            0.0,
         )
 
 
@@ -176,6 +179,9 @@ def should_ProduceBitIdenticalResults_When_JittedAndInterpreted() -> None:
             interpreted_registry.is_alive_flags,
             1,
             _STEP_DURATION_SECONDS,
+            interpreted_registry.wind_velocities_mps,
+            interpreted_registry.control_accelerations_mps2,
+            0.0,
         )
     _step_registry(jitted_registry, 500)
 

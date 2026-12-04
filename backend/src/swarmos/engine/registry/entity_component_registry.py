@@ -10,8 +10,8 @@ handle is the pair ``(slot_index, entity_generation_count)``, and
 ``resolve_entity_handle`` rejects a stale handle instead of addressing a recycled
 node.
 
-The minimal subset allocates the kinematics, orientation, tdma-scheduling, rf,
-interference, link-ladder and local-clock groups. The sensor, ekf and assignment
+The minimal subset allocates the kinematics, wind, orientation, energy, thermal,
+tdma-scheduling, rf, interference, link-ladder and local-clock groups. The sensor, ekf and assignment
 groups are declared in Section 4 of the architecture document and arrive in
 Phases 3 and 4 without changing this layout.
 """
@@ -38,7 +38,8 @@ from swarmos.domain.link_ladder import (
     NOMINAL_LINK_LADDER_RUNG_INDEX,
     resolve_channel_bandwidth_index,
 )
-from swarmos.domain.errors import SemanticErrorCode, SimulationError
+from swarmos.domain.errors import SEMANTIC_ERROR_CODE_COUNTS, SemanticErrorCode, SimulationError
+from swarmos.domain.vehicle_configuration import DEFAULT_AMBIENT_TEMPERATURE_CELSIUS
 from swarmos.engine.registry.component_buffer_layout import (
     allocate_cache_aligned_array,
     validate_capacity,
@@ -52,6 +53,8 @@ NO_CAPTURE_WINNER_IDENTIFIER: int = -1
 #: ``clock_last_synchronization_timestamps_ns`` before a node has ever
 #: synchronized. Distinguishable from "synchronized at t = 0".
 NEVER_SYNCHRONIZED_TIMESTAMP_NS: int = -1
+#: ``battery_undervoltage_start_timestamps_ns`` while the pack is above cutoff.
+UNDERVOLTAGE_NOT_ACTIVE_TIMESTAMP_NS: int = -1
 
 
 @dataclass(frozen=True)
@@ -90,10 +93,29 @@ class EntityComponentRegistry:
     maximum_accelerations_mps2: np.ndarray = field(init=False)
     drone_collision_radii_meters: np.ndarray = field(init=False)
     height_above_ground_meters: np.ndarray = field(init=False)
+    control_accelerations_mps2: np.ndarray = field(init=False)
+    wind_velocities_mps: np.ndarray = field(init=False)
 
     # --- orientation -------------------------------------------------------
     drone_orientation_quaternions: np.ndarray = field(init=False)
+    drone_heading_quaternions: np.ndarray = field(init=False)
     drone_angular_rates_radps: np.ndarray = field(init=False)
+    thrust_specific_force_magnitudes_mps2: np.ndarray = field(init=False)
+
+    # --- energy ------------------------------------------------------------
+    battery_state_of_charge_fractions: np.ndarray = field(init=False)
+    battery_terminal_voltages_volts: np.ndarray = field(init=False)
+    battery_currents_amperes: np.ndarray = field(init=False)
+    electrical_power_demands_watts: np.ndarray = field(init=False)
+    battery_delivered_energies_joules: np.ndarray = field(init=False)
+    battery_undervoltage_start_timestamps_ns: np.ndarray = field(init=False)
+    is_battery_depleted_flags: np.ndarray = field(init=False)
+    battery_power_limit_exceeded_counts: np.ndarray = field(init=False)
+
+    # --- board thermal -----------------------------------------------------
+    board_temperatures_celsius: np.ndarray = field(init=False)
+    board_dissipated_powers_watts: np.ndarray = field(init=False)
+    is_compute_thermally_throttled_flags: np.ndarray = field(init=False)
 
     # --- tdma scheduling ---------------------------------------------------
     slot_owner_drone_identifiers: np.ndarray = field(init=False)
@@ -104,6 +126,7 @@ class EntityComponentRegistry:
     slot_capture_winner_identifiers: np.ndarray = field(init=False)
     is_transmitting_flags: np.ndarray = field(init=False)
     can_transmit_packet_flags: np.ndarray = field(init=False)
+    radio_transmission_end_timestamps_ns: np.ndarray = field(init=False)
     last_valid_packet_timestamps_ns: np.ndarray = field(init=False)
     transmitted_packet_counts: np.ndarray = field(init=False)
     delivered_packet_counts: np.ndarray = field(init=False)
@@ -164,6 +187,9 @@ class EntityComponentRegistry:
     # --- assignment --------------------------------------------------------
     assigned_waypoint_identifiers: np.ndarray = field(init=False)
 
+    # --- run-wide semantic error tallies, indexed by SEMANTIC_ERROR_CODE_ORDINALS -
+    semantic_error_counts: np.ndarray = field(init=False)
+
     def __post_init__(self) -> None:
         capacity = self.drone_capacity_counts
         if capacity <= 0:
@@ -189,11 +215,34 @@ class EntityComponentRegistry:
         self.maximum_accelerations_mps2 = allocate_cache_aligned_array(capacity, np.float64)
         self.drone_collision_radii_meters = allocate_cache_aligned_array(capacity, np.float64)
         self.height_above_ground_meters = allocate_cache_aligned_array(capacity, np.float64)
+        self.control_accelerations_mps2 = allocate_cache_aligned_array((capacity, 3), np.float64)
+        self.wind_velocities_mps = allocate_cache_aligned_array((capacity, 3), np.float64)
 
         self.drone_orientation_quaternions = allocate_cache_aligned_array(
             (capacity, 4), np.float64
         )
+        self.drone_heading_quaternions = allocate_cache_aligned_array((capacity, 4), np.float64)
         self.drone_angular_rates_radps = allocate_cache_aligned_array((capacity, 3), np.float64)
+        self.thrust_specific_force_magnitudes_mps2 = allocate_cache_aligned_array(
+            capacity, np.float64
+        )
+
+        self.battery_state_of_charge_fractions = allocate_cache_aligned_array(capacity, np.float64)
+        self.battery_terminal_voltages_volts = allocate_cache_aligned_array(capacity, np.float64)
+        self.battery_currents_amperes = allocate_cache_aligned_array(capacity, np.float64)
+        self.electrical_power_demands_watts = allocate_cache_aligned_array(capacity, np.float64)
+        self.battery_delivered_energies_joules = allocate_cache_aligned_array(capacity, np.float64)
+        self.battery_undervoltage_start_timestamps_ns = allocate_cache_aligned_array(
+            capacity, np.int64
+        )
+        self.is_battery_depleted_flags = allocate_cache_aligned_array(capacity, np.uint8)
+        self.battery_power_limit_exceeded_counts = allocate_cache_aligned_array(capacity, np.int64)
+
+        self.board_temperatures_celsius = allocate_cache_aligned_array(capacity, np.float64)
+        self.board_dissipated_powers_watts = allocate_cache_aligned_array(capacity, np.float64)
+        self.is_compute_thermally_throttled_flags = allocate_cache_aligned_array(
+            capacity, np.uint8
+        )
 
         slot_capacity = self.slot_capacity_counts
         emitter_capacity = self.interference_emitter_capacity_counts
@@ -210,6 +259,9 @@ class EntityComponentRegistry:
         )
         self.is_transmitting_flags = allocate_cache_aligned_array(capacity, np.uint8)
         self.can_transmit_packet_flags = allocate_cache_aligned_array(capacity, np.uint8)
+        self.radio_transmission_end_timestamps_ns = allocate_cache_aligned_array(
+            capacity, np.int64
+        )
         self.last_valid_packet_timestamps_ns = allocate_cache_aligned_array(capacity, np.int64)
         self.transmitted_packet_counts = allocate_cache_aligned_array(capacity, np.int64)
         self.delivered_packet_counts = allocate_cache_aligned_array(capacity, np.int64)
@@ -290,6 +342,9 @@ class EntityComponentRegistry:
         )
 
         self.assigned_waypoint_identifiers = allocate_cache_aligned_array(capacity, np.int32)
+        self.semantic_error_counts = allocate_cache_aligned_array(
+            SEMANTIC_ERROR_CODE_COUNTS, np.int64
+        )
 
         self.reset()
 
@@ -300,6 +355,8 @@ class EntityComponentRegistry:
             buffer.fill(0)
         # Identity attitude, not zero: a zero quaternion is not a rotation.
         self.drone_orientation_quaternions[:, 0] = 1.0
+        self.drone_heading_quaternions[:, 0] = 1.0
+        self.battery_undervoltage_start_timestamps_ns.fill(UNDERVOLTAGE_NOT_ACTIVE_TIMESTAMP_NS)
         self.entity_termination_timestamps_ns.fill(-1)
         self.assigned_waypoint_identifiers.fill(UNASSIGNED_WAYPOINT_IDENTIFIER)
         self.slot_owner_drone_identifiers.fill(-1)
@@ -338,6 +395,7 @@ class EntityComponentRegistry:
         collision_radius_meters: float = 0.35,
         local_clock_offset_ns: int = 0,
         local_clock_skew_ppm: float = 0.0,
+        board_temperature_celsius: float = DEFAULT_AMBIENT_TEMPERATURE_CELSIUS,
     ) -> EntityHandle:
         """Claim a free slot and return its generation-checked handle."""
         if self.free_slot_count_counts[0] <= 0:
@@ -358,7 +416,26 @@ class EntityComponentRegistry:
         self.drone_accelerations_mps2[slot_index, :] = 0.0
         self.commanded_velocities_mps[slot_index, :] = 0.0
         self.drone_orientation_quaternions[slot_index, :] = (1.0, 0.0, 0.0, 0.0)
+        self.drone_heading_quaternions[slot_index, :] = (1.0, 0.0, 0.0, 0.0)
         self.drone_angular_rates_radps[slot_index, :] = 0.0
+        self.control_accelerations_mps2[slot_index, :] = 0.0
+        self.wind_velocities_mps[slot_index, :] = 0.0
+        self.thrust_specific_force_magnitudes_mps2[slot_index] = 0.0
+
+        # A fresh node takes off on a full pack with its board at ambient.
+        self.battery_state_of_charge_fractions[slot_index] = 1.0
+        self.battery_terminal_voltages_volts[slot_index] = 0.0
+        self.battery_currents_amperes[slot_index] = 0.0
+        self.electrical_power_demands_watts[slot_index] = 0.0
+        self.battery_delivered_energies_joules[slot_index] = 0.0
+        self.battery_undervoltage_start_timestamps_ns[slot_index] = (
+            UNDERVOLTAGE_NOT_ACTIVE_TIMESTAMP_NS
+        )
+        self.is_battery_depleted_flags[slot_index] = 0
+        self.battery_power_limit_exceeded_counts[slot_index] = 0
+        self.board_temperatures_celsius[slot_index] = board_temperature_celsius
+        self.board_dissipated_powers_watts[slot_index] = 0.0
+        self.is_compute_thermally_throttled_flags[slot_index] = 0
         self.acceleration_time_constants_seconds[slot_index] = acceleration_time_constant_seconds
         self.maximum_speeds_mps[slot_index] = maximum_speed_mps
         self.maximum_accelerations_mps2[slot_index] = maximum_acceleration_mps2
@@ -377,6 +454,7 @@ class EntityComponentRegistry:
         self.link_ladder_dwell_start_timestamps_ns[slot_index] = spawn_timestamp_ns
         self.is_transmitting_flags[slot_index] = 0
         self.can_transmit_packet_flags[slot_index] = 0
+        self.radio_transmission_end_timestamps_ns[slot_index] = spawn_timestamp_ns
         self.last_valid_packet_timestamps_ns[slot_index] = spawn_timestamp_ns
         self.local_clock_offsets_ns[slot_index] = local_clock_offset_ns
         self.local_clock_skews_ppm[slot_index] = local_clock_skew_ppm
@@ -467,8 +545,23 @@ class EntityComponentRegistry:
             "maximum_accelerations_mps2",
             "drone_collision_radii_meters",
             "height_above_ground_meters",
+            "control_accelerations_mps2",
+            "wind_velocities_mps",
             "drone_orientation_quaternions",
+            "drone_heading_quaternions",
             "drone_angular_rates_radps",
+            "thrust_specific_force_magnitudes_mps2",
+            "battery_state_of_charge_fractions",
+            "battery_terminal_voltages_volts",
+            "battery_currents_amperes",
+            "electrical_power_demands_watts",
+            "battery_delivered_energies_joules",
+            "battery_undervoltage_start_timestamps_ns",
+            "is_battery_depleted_flags",
+            "battery_power_limit_exceeded_counts",
+            "board_temperatures_celsius",
+            "board_dissipated_powers_watts",
+            "is_compute_thermally_throttled_flags",
             "slot_owner_drone_identifiers",
             "slot_start_offsets_ns",
             "slot_transmission_start_timestamps_ns",
@@ -477,6 +570,7 @@ class EntityComponentRegistry:
             "slot_capture_winner_identifiers",
             "is_transmitting_flags",
             "can_transmit_packet_flags",
+            "radio_transmission_end_timestamps_ns",
             "last_valid_packet_timestamps_ns",
             "transmitted_packet_counts",
             "delivered_packet_counts",
@@ -523,6 +617,7 @@ class EntityComponentRegistry:
             "clock_acquisition_beacon_counts",
             "clock_acquisition_baseline_start_timestamps_ns",
             "assigned_waypoint_identifiers",
+            "semantic_error_counts",
         )
 
     def compute_state_digest_bytes(self) -> bytes:

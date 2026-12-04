@@ -346,6 +346,19 @@ Component parameters are loaded from `configs/hardware/<kind>/<part>.yaml` by `a
 | Optical flow | PixArt PMW3901MB | 42° FOV and 7.4 rad/s from distributor listings |
 | Radio power | SX1280 + nRF21540 | Noise figure 2.7 dB (Nordic PS v1.2, not the 2.5 dB distributor figure); thermal model uses dissipated power `V·I − P_rf` |
 
+### 4.10 Wind, tilt-to-thrust, battery and board thermal (Slice 3A.1)
+
+| Kernel | Model | Closed-form check |
+| --- | --- | --- |
+| `wind_field.sample_curl_wind_velocities` | Mean flow plus `ψ = (A/k) sin kx sin ky`; divergence-free, vertical component zero | Numerical divergence ≈ 0, curl `2Ak sin kx sin ky` |
+| `point_mass_integration.step_point_mass_integrator` | `v' = clamp((v_c − v)/τ, a_max) + c (w − v)`; drag is not rotor thrust, so it is outside the clamp | `v_ss = (v_c/τ + c w)/(1/τ + c)`, time constant `1/(1/τ + c)` |
+| `thrust_attitude_coupling.resolve_thrust_attitude` | `f = a_control − g`, `z_body = −f/|f|`, `q = q_tilt ⊗ q_heading`; heading by exp-map from yaw rate | Hover gives the heading bit for bit; tilt `atan(a/g)` |
+| `rf_link_budget.compute_dipole_pattern_db` | `sin θ = |d × z_body| / |d|` at each end | Level drone reproduces the world-vertical pattern bit for bit |
+| `battery_model.integrate_battery_discharge` | `P = P_hover (|f|/g)^1.5 + compute + radio`; `I = (V_ocv − √(V_ocv² − 4RP)) / 2R`; DCIR = 1.8 × 1 kHz ACIR; OCV(SoC) 3.00–4.20 V/cell piecewise linear; depleted after 1.5 s below 3.00 V/cell | `P = (V − IR) I`; charge removed = ∫I dt; `P_hover ∝ m^1.5` |
+| `board_thermal_model.advance_board_temperatures` | `C dT/dt = P_diss − (T − T_amb)/R`, exact exponential step; throttle at 85 °C, recover at 80 °C | Matches the RC solution to 1e-9 K |
+
+The radio lane now runs the whole chain inside `execute_simulation_frame`: true clocks → sync machine → link ladder → link budget → noise floor → margins → arbitration → delivery → beacon bookkeeping. Transmission is gated on `can_transmit_packet_flags`, so a node whose projected clock error reaches 250 µs transmits nothing. Clocks are aligned on the ground before launch (`synchronize_clocks_before_launch`), because a swarm cannot bootstrap its timebase over the air. In the long-range layout a slot spans 80 frames and only its first frame opens a transmission.
+
 ---
 
 ## 5. Event Hierarchy, Semantic Error Codes, Clock Sync & Resilience State Machines
@@ -406,6 +419,7 @@ Three severities, and nothing else. **ABORT** raises `SimulationError` above the
 | `ERR_EKF_COVARIANCE_DIVERGED` | DEGRADE | Trace threshold or nis test fails past its dwell | Reinitialise covariance to the tuning diagonal, zero the error state, drop `fallback_navigation_mode` to dead reckoning. The **nominal state is not reset**: an inflated estimate beats no estimate |
 | `ERR_EKF_COVARIANCE_NOT_POSITIVE_DEFINITE` | DEGRADE | Frame-boundary cholesky fails | Symmetrise, add the minimum diagonal loading that restores definiteness, **record the loading**, then take the divergence path. Silent symmetrisation is forbidden |
 | `ERR_BATTERY_POWER_LIMIT_EXCEEDED` | DEGRADE | Power-quadratic discriminant negative | Saturate current, scale thrust by the power ratio, raise the failsafe level. The drone loses climb authority, which is physically correct |
+| `ERR_COMPUTE_THERMAL_THROTTLED` | DEGRADE | Board temperature reaches 85 °C | Drop the compute module to its minimum power until the board cools to 80 °C. A board that cannot sustain nominal power limit-cycles inside the band, which is a finding |
 | `ERR_RANGING_EXCHANGE_TIMED_OUT` | COUNT | No response within `timeout_ns` | Discard the partial exchange, increment `retry_count`, let staleness grow so the avoidance radius inflates. Expected under interference |
 | `ERR_CLOCK_HOLDOVER_LIMIT_EXCEEDED` | DEGRADE | Projected offset error reaches half the guard | Clear `can_transmit_packet_flags`, enter `RX_ONLY_PROTECTED`. Transmit inhibition *is* the recovery |
 | `ERR_CLOCK_SKEW_ESTIMATE_UNOBSERVABLE` | COUNT | Ranging baseline too short to separate skew from offset | Hold the previous skew estimate and widen its covariance. A frozen estimate beats an unobservable one — and per Finding 2 this directly bounds ranging accuracy |

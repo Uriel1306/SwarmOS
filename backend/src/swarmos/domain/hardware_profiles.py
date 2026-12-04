@@ -81,7 +81,9 @@ REQUIRED_PARAMETER_NAMES: Mapping[HardwareProfileKind, tuple[str, ...]] = Mappin
             "cell_charge_cutoff_voltage_volts",
             "cell_discharge_cutoff_voltage_volts",
             "cell_capacity_ampere_hours",
-            "cell_internal_resistance_ohms",
+            "cell_ac_impedance_ohms",
+            "cell_dc_to_ac_resistance_ratio_fractions",
+            "cell_open_circuit_voltage_curve_volts",
             "cell_maximum_continuous_current_amperes",
             "pack_mass_kilograms",
         ),
@@ -132,11 +134,16 @@ REQUIRED_PARAMETER_NAMES: Mapping[HardwareProfileKind, tuple[str, ...]] = Mappin
 )
 
 
+#: State-of-charge breakpoints of every ``*_curve_volts`` table: 0 %, 10 %, ... 100 %.
+#: Uniform, so a kernel's lookup is index arithmetic rather than a search.
+CURVE_BREAKPOINT_COUNTS: int = 11
+
+
 @dataclass(frozen=True)
 class SourcedParameter:
-    """One value and the document it was read from."""
+    """One value, scalar or a uniform-breakpoint table, and its source."""
 
-    value: float
+    value: float | tuple[float, ...]
     source_kind: ParameterSourceKind
     source_reference: str
     note: str = ""
@@ -156,11 +163,24 @@ class HardwareProfile:
         # A frozen dataclass still exposes a mutable dict; freeze the mapping too.
         object.__setattr__(self, "parameters", MappingProxyType(dict(self.parameters)))
 
-    def lookup_value(self, parameter_name: str) -> float:
-        """The SI value of one parameter. KeyError names the profile on a miss."""
+    def _lookup(self, parameter_name: str) -> float | tuple[float, ...]:
         try:
             return self.parameters[parameter_name].value
         except KeyError as missing:
             raise KeyError(
                 f"{self.profile_identifier} has no parameter {parameter_name!r}"
             ) from missing
+
+    def lookup_value(self, parameter_name: str) -> float:
+        """The SI value of a scalar parameter. KeyError names the profile on a miss."""
+        value = self._lookup(parameter_name)
+        if isinstance(value, tuple):
+            raise TypeError(f"{self.profile_identifier}.{parameter_name} is a table")
+        return value
+
+    def lookup_table(self, parameter_name: str) -> tuple[float, ...]:
+        """The SI values of a table parameter, in breakpoint order."""
+        value = self._lookup(parameter_name)
+        if not isinstance(value, tuple):
+            raise TypeError(f"{self.profile_identifier}.{parameter_name} is a scalar")
+        return value

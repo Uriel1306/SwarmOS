@@ -76,6 +76,7 @@ CADENCE_LANES: tuple[CadenceLane, ...] = (
     CadenceLane("sample_optical_flow_measurement", 10, 0, 21),
     CadenceLane("sample_visual_waypoint_detector", 125, 0, 22),
     CadenceLane("integrate_battery_discharge", 20, 0, 30),
+    CadenceLane("advance_board_thermal_state", 20, 0, 31),
     CadenceLane("resolve_local_waypoint_assignment", 100, 0, 40),
     CadenceLane("advance_tdma_frame_state", 25, 0, 50),
     CadenceLane("publish_snapshot_frame", 80, 0, 60),

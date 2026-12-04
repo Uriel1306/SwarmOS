@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 import numpy as np
 import pytest
 
+from swarmos.application.vehicle_assembly import assemble_frame_execution_context
+from swarmos.engine.kernels.frame_execution import FrameExecutionContext
+from swarmos.engine.kernels.local_clock_model import synchronize_clocks_before_launch
 from swarmos.engine.random.counter_based_random_streams import SimulationSeedSpecification
 from swarmos.engine.registry.entity_component_registry import (
     EntityComponentRegistry,
@@ -14,6 +19,21 @@ from swarmos.engine.time.base_tick_lattice import BaseTickLattice
 
 FIXTURE_GLOBAL_SEED: int = 20_261_203
 FIXTURE_DRONE_COUNT_COUNTS: int = 16
+
+
+@lru_cache(maxsize=1)
+def build_default_frame_context() -> FrameExecutionContext:
+    """The default vehicle from the shipped profiles. Immutable, so cached."""
+    return assemble_frame_execution_context()
+
+
+def build_launched_formation(drone_count_counts: int, **formation_options) -> EntityComponentRegistry:
+    """A line formation whose clocks were aligned on the ground before takeoff."""
+    registry = build_registry_with_formation(
+        drone_count_counts=drone_count_counts, **formation_options
+    )
+    synchronize_clocks_before_launch(registry, launch_timestamp_ns=0)
+    return registry
 
 
 @pytest.fixture

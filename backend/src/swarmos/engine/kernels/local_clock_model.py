@@ -283,3 +283,25 @@ def record_beacon_reception(
             reception_timestamp_ns
         )
     registry.clock_acquisition_beacon_counts[drone_index] += 1
+
+
+def synchronize_clocks_before_launch(registry, launch_timestamp_ns: int) -> None:
+    """Put every live node in ``SYNCHRONIZED`` as of launch.
+
+    A swarm cannot bootstrap its timebase over the air: a node may transmit only
+    when synchronized, and it can only synchronize from received beacons. Nodes are
+    therefore time-aligned on the ground (wired link or GNSS time) before takeoff,
+    which this records. The true offsets and skews are left untouched; only the
+    machine's bookkeeping says that the estimate was good at launch.
+    """
+    drone_count_counts = int(registry.active_drone_count_counts[0])
+    for drone_index in range(drone_count_counts):
+        if registry.is_alive_flags[drone_index] == 0:
+            continue
+        registry.clock_synchronization_state_codes[drone_index] = int(
+            ClockSynchronizationState.SYNCHRONIZED
+        )
+        registry.clock_last_synchronization_timestamps_ns[drone_index] = launch_timestamp_ns
+        registry.clock_holdover_entry_timestamps_ns[drone_index] = NEVER_SYNCHRONIZED_TIMESTAMP_NS
+        registry.clock_synchronization_retry_counts[drone_index] = 0
+        registry.can_transmit_packet_flags[drone_index] = 1

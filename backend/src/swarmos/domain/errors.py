@@ -41,6 +41,7 @@ class SemanticErrorCode(str, Enum):
     ERR_EKF_COVARIANCE_DIVERGED = "ERR_EKF_COVARIANCE_DIVERGED"
     ERR_EKF_COVARIANCE_NOT_POSITIVE_DEFINITE = "ERR_EKF_COVARIANCE_NOT_POSITIVE_DEFINITE"
     ERR_BATTERY_POWER_LIMIT_EXCEEDED = "ERR_BATTERY_POWER_LIMIT_EXCEEDED"
+    ERR_COMPUTE_THERMAL_THROTTLED = "ERR_COMPUTE_THERMAL_THROTTLED"
     ERR_RANGING_EXCHANGE_TIMED_OUT = "ERR_RANGING_EXCHANGE_TIMED_OUT"
     ERR_CLOCK_HOLDOVER_LIMIT_EXCEEDED = "ERR_CLOCK_HOLDOVER_LIMIT_EXCEEDED"
     ERR_CLOCK_SKEW_ESTIMATE_UNOBSERVABLE = "ERR_CLOCK_SKEW_ESTIMATE_UNOBSERVABLE"
@@ -79,6 +80,7 @@ SEMANTIC_ERROR_SEVERITIES: dict[SemanticErrorCode, ErrorSeverity] = {
     SemanticErrorCode.ERR_EKF_COVARIANCE_DIVERGED: ErrorSeverity.DEGRADE,
     SemanticErrorCode.ERR_EKF_COVARIANCE_NOT_POSITIVE_DEFINITE: ErrorSeverity.DEGRADE,
     SemanticErrorCode.ERR_BATTERY_POWER_LIMIT_EXCEEDED: ErrorSeverity.DEGRADE,
+    SemanticErrorCode.ERR_COMPUTE_THERMAL_THROTTLED: ErrorSeverity.DEGRADE,
     SemanticErrorCode.ERR_CLOCK_HOLDOVER_LIMIT_EXCEEDED: ErrorSeverity.DEGRADE,
     SemanticErrorCode.ERR_MEASUREMENT_QUEUE_OVERFLOW: ErrorSeverity.DEGRADE,
     SemanticErrorCode.ERR_TDMA_SLOT_COLLISION: ErrorSeverity.COUNT,
@@ -104,6 +106,14 @@ ASSEMBLY_TIME_ERROR_CODES: frozenset[SemanticErrorCode] = frozenset(
         SemanticErrorCode.ERR_BUFFER_NOT_CACHE_LINE_ALIGNED,
     }
 )
+
+
+#: A stable integer per code, in declaration order, so run-time tallies can live in
+#: one preallocated int64 buffer rather than a dict the frame loop would rebuild.
+SEMANTIC_ERROR_CODE_ORDINALS: dict[SemanticErrorCode, int] = {
+    code: ordinal for ordinal, code in enumerate(SemanticErrorCode)
+}
+SEMANTIC_ERROR_CODE_COUNTS: int = len(SEMANTIC_ERROR_CODE_ORDINALS)
 
 
 class SimulationError(RuntimeError):

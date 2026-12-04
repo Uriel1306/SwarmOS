@@ -24,6 +24,7 @@ from swarmos.domain.datasheets import (
     SPEED_OF_LIGHT_MPS,
 )
 from swarmos.engine.compiled import kernel
+from swarmos.engine.kernels.thrust_attitude_coupling import compute_body_vertical_axis
 from swarmos.engine.random.counter_based_random_streams import (
     RandomStreamIdentifier,
     sample_standard_normal,
@@ -62,8 +63,41 @@ LINK_ELIGIBILITY_RANGE_LIMIT_METERS: float = 5000.0
 
 
 @kernel()
+def compute_dipole_pattern_db(
+    delta_x: float,
+    delta_y: float,
+    delta_z: float,
+    slant_range_meters: float,
+    axis_x: float,
+    axis_y: float,
+    axis_z: float,
+    antenna_null_depth_floor_db: float,
+) -> float:
+    """Short dipole, ``sin^2(theta)``, theta measured from the dipole's own axis.
+
+    ``sin(theta) = |d x axis| / |d|``. For a level drone the axis is exactly
+    ``(0, 0, 1)`` and this reduces, bit for bit, to horizontal range over slant
+    range, which is the world-vertical pattern it replaces.
+    """
+    cross_x = delta_y * axis_z - delta_z * axis_y
+    cross_y = delta_z * axis_x - delta_x * axis_z
+    cross_z = delta_x * axis_y - delta_y * axis_x
+    sine_of_polar_angle = (
+        math.sqrt(cross_x * cross_x + cross_y * cross_y + cross_z * cross_z)
+        / slant_range_meters
+    )
+    if sine_of_polar_angle <= 0.0:
+        return antenna_null_depth_floor_db
+    pattern_db = 20.0 * math.log10(sine_of_polar_angle)
+    if pattern_db < antenna_null_depth_floor_db:
+        return antenna_null_depth_floor_db
+    return pattern_db
+
+
+@kernel()
 def compute_pair_geometry(
     drone_positions_meters: np.ndarray,
+    drone_orientation_quaternions: np.ndarray,
     pair_slant_ranges_meters: np.ndarray,
     pair_propagation_delays_ns: np.ndarray,
     pair_free_space_path_losses_db: np.ndarray,
@@ -89,6 +123,12 @@ def compute_pair_geometry(
         transmitter_x = drone_positions_meters[transmitter_index, 0]
         transmitter_y = drone_positions_meters[transmitter_index, 1]
         transmitter_z = drone_positions_meters[transmitter_index, 2]
+        transmitter_axis_x, transmitter_axis_y, transmitter_axis_z = compute_body_vertical_axis(
+            drone_orientation_quaternions[transmitter_index, 0],
+            drone_orientation_quaternions[transmitter_index, 1],
+            drone_orientation_quaternions[transmitter_index, 2],
+            drone_orientation_quaternions[transmitter_index, 3],
+        )
         for receiver_index in range(drone_count_counts):
             if receiver_index == transmitter_index or is_alive_flags[receiver_index] == 0:
                 is_link_eligible_flags[transmitter_index, receiver_index] = 0
@@ -116,20 +156,28 @@ def compute_pair_geometry(
                 20.0 * math.log10(slant_range_meters) + FREE_SPACE_PATH_LOSS_CONSTANT_DB
             )
 
-            # Short vertical dipole, sin^2(theta) in elevation, where theta is the
-            # angle from the vertical axis. Both ends share the geometry, so the
-            # pattern is applied twice.
-            horizontal_range_meters = math.sqrt(delta_x * delta_x + delta_y * delta_y)
-            sine_of_polar_angle = horizontal_range_meters / slant_range_meters
-            if sine_of_polar_angle <= 0.0:
-                pattern_db = antenna_null_depth_floor_db
-            else:
-                pattern_db = 20.0 * math.log10(sine_of_polar_angle)
-                if pattern_db < antenna_null_depth_floor_db:
-                    pattern_db = antenna_null_depth_floor_db
-            pair_antenna_gains_db[transmitter_index, receiver_index] = 2.0 * (
-                antenna_peak_gain_dbi + pattern_db
+            # Each end's dipole lies along its own body z axis, so a banking
+            # drone carries its null with it. The pattern is symmetric in the
+            # sign of the direction, so the same delta serves both ends.
+            receiver_axis_x, receiver_axis_y, receiver_axis_z = compute_body_vertical_axis(
+                drone_orientation_quaternions[receiver_index, 0],
+                drone_orientation_quaternions[receiver_index, 1],
+                drone_orientation_quaternions[receiver_index, 2],
+                drone_orientation_quaternions[receiver_index, 3],
             )
+            transmitter_pattern_db = compute_dipole_pattern_db(
+                delta_x, delta_y, delta_z, slant_range_meters,
+                transmitter_axis_x, transmitter_axis_y, transmitter_axis_z,
+                antenna_null_depth_floor_db,
+            )
+            receiver_pattern_db = compute_dipole_pattern_db(
+                delta_x, delta_y, delta_z, slant_range_meters,
+                receiver_axis_x, receiver_axis_y, receiver_axis_z,
+                antenna_null_depth_floor_db,
+            )
+            pair_antenna_gains_db[transmitter_index, receiver_index] = (
+                antenna_peak_gain_dbi + transmitter_pattern_db
+            ) + (antenna_peak_gain_dbi + receiver_pattern_db)
 
 
 def advance_correlated_fading_db(
@@ -246,6 +294,7 @@ def compute_link_budget(
     drone_count_counts = int(registry.active_drone_count_counts[0])
     compute_pair_geometry(
         registry.drone_positions_meters,
+        registry.drone_orientation_quaternions,
         registry.pair_slant_ranges_meters,
         registry.pair_propagation_delays_ns,
         registry.pair_free_space_path_losses_db,

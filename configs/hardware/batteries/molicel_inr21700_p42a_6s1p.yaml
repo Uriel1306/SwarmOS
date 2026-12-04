@@ -25,11 +25,21 @@ parameters:
     source_kind: datasheet
     source_reference: "Molicel INR21700P42A product data sheet V4 (80092)"
     note: "Minimum capacity; typical is 4.2 Ah."
-  cell_internal_resistance_ohms:
+  cell_ac_impedance_ohms:
     value: 0.010
     source_kind: secondary_source
     source_reference: "18650batterystore.com P42A listing, AC impedance at 1 kHz"
-    note: "The public Molicel sheet does not show the resistance table; AC figure, sag optimistic."
+    note: "The public Molicel sheet does not show the resistance table; scaled by the DC/AC ratio below."
+  cell_open_circuit_voltage_curve_volts:
+    value: [3.00, 3.40, 3.52, 3.58, 3.63, 3.66, 3.72, 3.80, 3.90, 4.03, 4.20]
+    source_kind: derived
+    source_reference: "Standard 21700 Li-ion discharge curves; project ruling for Slice 3A.1"
+    note: "Per-cell OCV at SoC 0, 10, ..., 100 %. 4.20 V full, ~3.65 V plateau, 3.00 V cutoff. Not a manufacturer table."
+  cell_dc_to_ac_resistance_ratio_fractions:
+    value: 1.8
+    source_kind: derived
+    source_reference: "Quasi-static DCIR under sustained climb load vs 1 kHz ACIR; project ruling for Slice 3A.1"
+    note: "Multiplies cell_ac_impedance_ohms to give the DC resistance the sag model uses."
   cell_maximum_continuous_current_amperes:
     value: 45.0
     source_kind: datasheet

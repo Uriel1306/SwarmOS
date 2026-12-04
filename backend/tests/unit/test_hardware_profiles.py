@@ -231,7 +231,7 @@ def should_RaiseSourceUnverified_When_ComparisonPackLacksResistance() -> None:
     assert tattu.profile_role is HardwareProfileRole.COMPARISON
     with pytest.raises(SimulationError) as caught:
         validate_hardware_profile(tattu)
-    assert caught.value.context["parameter_name"] == "cell_internal_resistance_ohms"
+    assert caught.value.context["parameter_name"] == "cell_ac_impedance_ohms"
 
 
 def should_AgreeWithDatasheetModule_When_ImuProfileRead() -> None:

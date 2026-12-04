@@ -1,10 +1,16 @@
 """Point-mass kinematics with a first-order acceleration lag, and attitude propagation.
 
 The minimal subset's motion model is a velocity-commanded point mass whose
-acceleration tracks the velocity error with time constant ``tau``:
+acceleration tracks the velocity error with time constant ``tau``, plus linear
+drag ``c`` on the air-relative velocity (``w`` is the local wind):
 
-    v' = clamp(  (v_command - v) / tau , a_max )
+    v' = clamp(  (v_command - v) / tau , a_max )  +  c (w - v)
     x' = v
+
+With ``c = 0`` this is the Milestone 1 model exactly. With ``c > 0`` and no clamp
+it is still first order, with ``v_ss = (v_command / tau + c w) / (1 / tau + c)``
+and time constant ``1 / (1 / tau + c)``, which is what the drag test compares
+against.
 
 In the unclamped regime this is linear and has a closed-form solution, which is
 what ``tests/unit/test_point_mass_integration.py`` compares against rather than
@@ -13,11 +19,9 @@ against a recording of this engine:
     v(t) = v_c + (v_0 - v_c) * exp(-t / tau)
     x(t) = x_0 + v_c * t + (v_0 - v_c) * tau * (1 - exp(-t / tau))
 
-Attitude is propagated, not dynamically integrated: the minimal subset has no
-rotor aerodynamics, but the ICM-42688-P mechanisation and the ekf attitude-error
-states both need an orientation to exist. The exponential map keeps the quaternion
-on the unit sphere to machine precision, so there is no renormalisation step whose
-drift would have to be monitored.
+Heading is propagated by the exponential map, which keeps the quaternion on the
+unit sphere to machine precision. Roll and pitch are not propagated here at all:
+``thrust_attitude_coupling`` derives them from the control acceleration.
 """
 
 from __future__ import annotations
@@ -54,6 +58,43 @@ def clamp_vector_magnitude(
 
 
 @kernel()
+def evaluate_point_mass_acceleration(
+    command_x: float,
+    command_y: float,
+    command_z: float,
+    velocity_x: float,
+    velocity_y: float,
+    velocity_z: float,
+    wind_x: float,
+    wind_y: float,
+    wind_z: float,
+    time_constant_seconds: float,
+    maximum_acceleration: float,
+    drag_rate_per_second: float,
+) -> tuple:
+    """``(control_x, control_y, control_z, total_x, total_y, total_z)``.
+
+    Control is the clamped lag term the rotors supply; total adds linear drag on the
+    air-relative velocity, ``c (w - v)``, which the rotors do not supply and which
+    therefore does not count against ``maximum_acceleration``.
+    """
+    control_x, control_y, control_z = clamp_vector_magnitude(
+        (command_x - velocity_x) / time_constant_seconds,
+        (command_y - velocity_y) / time_constant_seconds,
+        (command_z - velocity_z) / time_constant_seconds,
+        maximum_acceleration,
+    )
+    return (
+        control_x,
+        control_y,
+        control_z,
+        control_x + drag_rate_per_second * (wind_x - velocity_x),
+        control_y + drag_rate_per_second * (wind_y - velocity_y),
+        control_z + drag_rate_per_second * (wind_z - velocity_z),
+    )
+
+
+@kernel()
 def step_point_mass_integrator(
     drone_positions_meters,
     drone_velocities_mps,
@@ -65,12 +106,17 @@ def step_point_mass_integrator(
     is_alive_flags,
     active_drone_count_counts: int,
     step_duration_seconds: float,
+    wind_velocities_mps,
+    control_accelerations_mps2,
+    aerodynamic_drag_rate_per_second: float,
 ) -> None:
     """Advance position and velocity by one step with classical fourth-order Runge-Kutta.
 
-    Allocates nothing: every intermediate is a scalar local. Writes
-    ``drone_accelerations_mps2`` with the acceleration at the *start* of the step,
-    which is the value an inertial sensor sampled at the tick boundary would see.
+    Allocates nothing: every intermediate is a scalar local. Writes the total and
+    the control acceleration at the *start* of the step: the total is what an
+    inertial sensor sampled at the tick boundary would see, and the control part
+    is what the attitude kernel turns into a tilt. Wind is held constant over the
+    step, which at 1 ms is far below its spatial scale.
     """
     for drone_index in range(active_drone_count_counts):
         if is_alive_flags[drone_index] == 0:
@@ -78,127 +124,87 @@ def step_point_mass_integrator(
 
         time_constant_seconds = acceleration_time_constants_seconds[drone_index]
         maximum_acceleration = maximum_accelerations_mps2[drone_index]
-        maximum_speed = maximum_speeds_mps[drone_index]
+        drag_rate = aerodynamic_drag_rate_per_second
+        wind_x = wind_velocities_mps[drone_index, 0]
+        wind_y = wind_velocities_mps[drone_index, 1]
+        wind_z = wind_velocities_mps[drone_index, 2]
 
         command_x, command_y, command_z = clamp_vector_magnitude(
             commanded_velocities_mps[drone_index, 0],
             commanded_velocities_mps[drone_index, 1],
             commanded_velocities_mps[drone_index, 2],
-            maximum_speed,
+            maximum_speeds_mps[drone_index],
         )
 
-        position_x = drone_positions_meters[drone_index, 0]
-        position_y = drone_positions_meters[drone_index, 1]
-        position_z = drone_positions_meters[drone_index, 2]
         velocity_x = drone_velocities_mps[drone_index, 0]
         velocity_y = drone_velocities_mps[drone_index, 1]
         velocity_z = drone_velocities_mps[drone_index, 2]
-
         half_step = 0.5 * step_duration_seconds
 
-        # Stage 1
-        acceleration_x, acceleration_y, acceleration_z = clamp_vector_magnitude(
-            (command_x - velocity_x) / time_constant_seconds,
-            (command_y - velocity_y) / time_constant_seconds,
-            (command_z - velocity_z) / time_constant_seconds,
-            maximum_acceleration,
-        )
-        stage_one_velocity_x = velocity_x
-        stage_one_velocity_y = velocity_y
-        stage_one_velocity_z = velocity_z
-        stage_one_acceleration_x = acceleration_x
-        stage_one_acceleration_y = acceleration_y
-        stage_one_acceleration_z = acceleration_z
-
-        drone_accelerations_mps2[drone_index, 0] = acceleration_x
-        drone_accelerations_mps2[drone_index, 1] = acceleration_y
-        drone_accelerations_mps2[drone_index, 2] = acceleration_z
-
-        # Stage 2
-        probe_velocity_x = velocity_x + half_step * stage_one_acceleration_x
-        probe_velocity_y = velocity_y + half_step * stage_one_acceleration_y
-        probe_velocity_z = velocity_z + half_step * stage_one_acceleration_z
-        stage_two_acceleration_x, stage_two_acceleration_y, stage_two_acceleration_z = (
-            clamp_vector_magnitude(
-                (command_x - probe_velocity_x) / time_constant_seconds,
-                (command_y - probe_velocity_y) / time_constant_seconds,
-                (command_z - probe_velocity_z) / time_constant_seconds,
-                maximum_acceleration,
+        # Stage 1, at the current state.
+        control_x, control_y, control_z, stage_one_x, stage_one_y, stage_one_z = (
+            evaluate_point_mass_acceleration(
+                command_x, command_y, command_z, velocity_x, velocity_y, velocity_z,
+                wind_x, wind_y, wind_z, time_constant_seconds, maximum_acceleration, drag_rate,
             )
         )
-        stage_two_velocity_x = probe_velocity_x
-        stage_two_velocity_y = probe_velocity_y
-        stage_two_velocity_z = probe_velocity_z
+        control_accelerations_mps2[drone_index, 0] = control_x
+        control_accelerations_mps2[drone_index, 1] = control_y
+        control_accelerations_mps2[drone_index, 2] = control_z
+        drone_accelerations_mps2[drone_index, 0] = stage_one_x
+        drone_accelerations_mps2[drone_index, 1] = stage_one_y
+        drone_accelerations_mps2[drone_index, 2] = stage_one_z
 
-        # Stage 3
-        probe_velocity_x = velocity_x + half_step * stage_two_acceleration_x
-        probe_velocity_y = velocity_y + half_step * stage_two_acceleration_y
-        probe_velocity_z = velocity_z + half_step * stage_two_acceleration_z
-        stage_three_acceleration_x, stage_three_acceleration_y, stage_three_acceleration_z = (
-            clamp_vector_magnitude(
-                (command_x - probe_velocity_x) / time_constant_seconds,
-                (command_y - probe_velocity_y) / time_constant_seconds,
-                (command_z - probe_velocity_z) / time_constant_seconds,
-                maximum_acceleration,
-            )
+        # Stage 2, half a step along stage 1.
+        stage_two_velocity_x = velocity_x + half_step * stage_one_x
+        stage_two_velocity_y = velocity_y + half_step * stage_one_y
+        stage_two_velocity_z = velocity_z + half_step * stage_one_z
+        _, _, _, stage_two_x, stage_two_y, stage_two_z = evaluate_point_mass_acceleration(
+            command_x, command_y, command_z,
+            stage_two_velocity_x, stage_two_velocity_y, stage_two_velocity_z,
+            wind_x, wind_y, wind_z, time_constant_seconds, maximum_acceleration, drag_rate,
         )
-        stage_three_velocity_x = probe_velocity_x
-        stage_three_velocity_y = probe_velocity_y
-        stage_three_velocity_z = probe_velocity_z
 
-        # Stage 4
-        probe_velocity_x = velocity_x + step_duration_seconds * stage_three_acceleration_x
-        probe_velocity_y = velocity_y + step_duration_seconds * stage_three_acceleration_y
-        probe_velocity_z = velocity_z + step_duration_seconds * stage_three_acceleration_z
-        stage_four_acceleration_x, stage_four_acceleration_y, stage_four_acceleration_z = (
-            clamp_vector_magnitude(
-                (command_x - probe_velocity_x) / time_constant_seconds,
-                (command_y - probe_velocity_y) / time_constant_seconds,
-                (command_z - probe_velocity_z) / time_constant_seconds,
-                maximum_acceleration,
-            )
+        # Stage 3, half a step along stage 2.
+        stage_three_velocity_x = velocity_x + half_step * stage_two_x
+        stage_three_velocity_y = velocity_y + half_step * stage_two_y
+        stage_three_velocity_z = velocity_z + half_step * stage_two_z
+        _, _, _, stage_three_x, stage_three_y, stage_three_z = evaluate_point_mass_acceleration(
+            command_x, command_y, command_z,
+            stage_three_velocity_x, stage_three_velocity_y, stage_three_velocity_z,
+            wind_x, wind_y, wind_z, time_constant_seconds, maximum_acceleration, drag_rate,
         )
-        stage_four_velocity_x = probe_velocity_x
-        stage_four_velocity_y = probe_velocity_y
-        stage_four_velocity_z = probe_velocity_z
+
+        # Stage 4, a full step along stage 3.
+        stage_four_velocity_x = velocity_x + step_duration_seconds * stage_three_x
+        stage_four_velocity_y = velocity_y + step_duration_seconds * stage_three_y
+        stage_four_velocity_z = velocity_z + step_duration_seconds * stage_three_z
+        _, _, _, stage_four_x, stage_four_y, stage_four_z = evaluate_point_mass_acceleration(
+            command_x, command_y, command_z,
+            stage_four_velocity_x, stage_four_velocity_y, stage_four_velocity_z,
+            wind_x, wind_y, wind_z, time_constant_seconds, maximum_acceleration, drag_rate,
+        )
 
         sixth_step = step_duration_seconds / 6.0
-
         drone_velocities_mps[drone_index, 0] = velocity_x + sixth_step * (
-            stage_one_acceleration_x
-            + 2.0 * stage_two_acceleration_x
-            + 2.0 * stage_three_acceleration_x
-            + stage_four_acceleration_x
+            stage_one_x + 2.0 * stage_two_x + 2.0 * stage_three_x + stage_four_x
         )
         drone_velocities_mps[drone_index, 1] = velocity_y + sixth_step * (
-            stage_one_acceleration_y
-            + 2.0 * stage_two_acceleration_y
-            + 2.0 * stage_three_acceleration_y
-            + stage_four_acceleration_y
+            stage_one_y + 2.0 * stage_two_y + 2.0 * stage_three_y + stage_four_y
         )
         drone_velocities_mps[drone_index, 2] = velocity_z + sixth_step * (
-            stage_one_acceleration_z
-            + 2.0 * stage_two_acceleration_z
-            + 2.0 * stage_three_acceleration_z
-            + stage_four_acceleration_z
+            stage_one_z + 2.0 * stage_two_z + 2.0 * stage_three_z + stage_four_z
         )
-
-        drone_positions_meters[drone_index, 0] = position_x + sixth_step * (
-            stage_one_velocity_x
-            + 2.0 * stage_two_velocity_x
-            + 2.0 * stage_three_velocity_x
+        drone_positions_meters[drone_index, 0] += sixth_step * (
+            velocity_x + 2.0 * stage_two_velocity_x + 2.0 * stage_three_velocity_x
             + stage_four_velocity_x
         )
-        drone_positions_meters[drone_index, 1] = position_y + sixth_step * (
-            stage_one_velocity_y
-            + 2.0 * stage_two_velocity_y
-            + 2.0 * stage_three_velocity_y
+        drone_positions_meters[drone_index, 1] += sixth_step * (
+            velocity_y + 2.0 * stage_two_velocity_y + 2.0 * stage_three_velocity_y
             + stage_four_velocity_y
         )
-        drone_positions_meters[drone_index, 2] = position_z + sixth_step * (
-            stage_one_velocity_z
-            + 2.0 * stage_two_velocity_z
-            + 2.0 * stage_three_velocity_z
+        drone_positions_meters[drone_index, 2] += sixth_step * (
+            velocity_z + 2.0 * stage_two_velocity_z + 2.0 * stage_three_velocity_z
             + stage_four_velocity_z
         )
 

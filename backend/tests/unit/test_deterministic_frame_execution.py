@@ -26,17 +26,19 @@ from swarmos.engine.random.counter_based_random_streams import (
 )
 from swarmos.engine.registry.entity_component_registry import build_registry_with_formation
 from swarmos.engine.time.nanosecond_master_clock import NanosecondMasterClock
+from tests.conftest import build_default_frame_context, build_launched_formation
 
 _DRONE_COUNT_COUNTS = 16
 _FRAME_COUNTS = 200  # 2.5 s of simulated time
 
 
 def _run(global_seed: int, frame_counts: int = _FRAME_COUNTS):
-    registry = build_registry_with_formation(drone_count_counts=_DRONE_COUNT_COUNTS)
+    registry = build_launched_formation(_DRONE_COUNT_COUNTS)
     clock = run_simulation_frames(
         registry,
         SimulationSeedSpecification(global_seed=global_seed),
         frame_counts=frame_counts,
+        context=build_default_frame_context(),
     )
     return registry, clock
 
@@ -112,12 +114,14 @@ def should_RotateSlotOwnershipRoundRobin_When_FramesAdvance() -> None:
 
 
 def should_MarkExactlyOneTransmitter_When_FrameExecuted() -> None:
-    registry = build_registry_with_formation(drone_count_counts=_DRONE_COUNT_COUNTS)
+    registry = build_launched_formation(_DRONE_COUNT_COUNTS)
     clock = NanosecondMasterClock()
     workspace = np.zeros(3, dtype=np.float64)
     seed_specification = SimulationSeedSpecification(global_seed=20_261_203)
     for expected_owner in range(_DRONE_COUNT_COUNTS):
-        slot_owner = execute_simulation_frame(registry, clock, seed_specification, workspace)
+        slot_owner = execute_simulation_frame(
+            registry, clock, seed_specification, workspace, build_default_frame_context()
+        )
         assert slot_owner == expected_owner
         assert int(registry.is_transmitting_flags.sum()) == 1
         assert registry.is_transmitting_flags[expected_owner] == 1
@@ -147,8 +151,9 @@ def should_MoveEveryNode_When_JitterApplied() -> None:
 def should_RemainWithinKinematicBounds_When_RunCompletes() -> None:
     registry, _ = _run(20_261_203)
     speeds = np.linalg.norm(registry.drone_velocities_mps[:_DRONE_COUNT_COUNTS], axis=1)
+    # The rotor-limited quantity is the control acceleration; drag is not thrust.
     accelerations = np.linalg.norm(
-        registry.drone_accelerations_mps2[:_DRONE_COUNT_COUNTS], axis=1
+        registry.control_accelerations_mps2[:_DRONE_COUNT_COUNTS], axis=1
     )
     assert np.all(speeds <= registry.maximum_speeds_mps[:_DRONE_COUNT_COUNTS] + 1e-9)
     assert np.all(

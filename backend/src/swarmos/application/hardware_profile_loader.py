@@ -28,10 +28,16 @@ DEFAULT_HARDWARE_CONFIGURATION_DIRECTORY: Path = (
 
 
 def parse_sourced_parameter(document: Mapping[str, Any]) -> SourcedParameter:
-    """One ``{value, source_kind, source_reference, note}`` mapping."""
+    """One ``{value, source_kind, source_reference, note}`` mapping; a list is a table."""
     raw_value = document.get("value")
+    if raw_value is None:
+        value: float | tuple[float, ...] = float("nan")
+    elif isinstance(raw_value, (list, tuple)):
+        value = tuple(float("nan") if entry is None else float(entry) for entry in raw_value)
+    else:
+        value = float(raw_value)
     return SourcedParameter(
-        value=float("nan") if raw_value is None else float(raw_value),
+        value=value,
         source_kind=ParameterSourceKind(
             document.get("source_kind", ParameterSourceKind.UNVERIFIED.value)
         ),
