@@ -3,7 +3,7 @@
 Sources
 -------
 SX1280 / SX1281, Semtech, Rev 3.2 (2020)      - 2.4 GHz LoRa/FLRC transceiver, ranging engine
-nRF21540, Nordic Semiconductor, v1.1          - RF front-end module, PA and LNA
+nRF21540, Nordic Semiconductor, PS v1.2      - RF front-end module, PA and LNA
 ICM-42688-P, TDK InvenSense                   - 6-axis MEMS IMU
 Radxa Zero 3W / Rockchip RK3566, TRM          - companion computer, 0.8 TOPS NPU
 
@@ -22,10 +22,12 @@ SPEED_OF_LIGHT_MPS: float = 299_792_458.0
 BOLTZMANN_NOISE_DENSITY_DBM_PER_HZ: float = -174.0
 
 # ---------------------------------------------------------------------------
-# nRF21540 RF front-end module (v1.1)
+# nRF21540 RF front-end module (product specification v1.2)
 # ---------------------------------------------------------------------------
 FRONT_END_TRANSMIT_POWER_DBM: float = 20.0
-FRONT_END_RECEIVER_NOISE_FIGURE_DB: float = 2.5
+#: Nordic's product specification and brief give 2.7 dB; a distributor listing's
+#: 2.5 dB is not used. The conservative manufacturer figure governs every floor.
+FRONT_END_RECEIVER_NOISE_FIGURE_DB: float = 2.7
 
 # ---------------------------------------------------------------------------
 # SX1280 physical layer
@@ -78,10 +80,17 @@ CRYSTAL_TICK_QUANTISATION_NS: int = 16  # SX1280 ranging timestamp granularity
 # ICM-42688-P inertial measurement unit
 # ---------------------------------------------------------------------------
 IMU_SAMPLE_RATE_HZ: float = 400.0
-IMU_GYROSCOPE_NOISE_DENSITY_RADPS_PER_SQRT_HZ: float = 2.7e-4  # 0.0028 dps/sqrt(Hz)
-IMU_ACCELEROMETER_NOISE_DENSITY_MPS2_PER_SQRT_HZ: float = 6.9e-4  # 70 ug/sqrt(Hz)
-IMU_ANGLE_RANDOM_WALK_RAD_PER_SQRT_SECOND: float = 2.7e-4
-IMU_VELOCITY_RANDOM_WALK_MPS_PER_SQRT_SECOND: float = 6.9e-4
+#: DERIVED: datasheet rate noise spectral density 0.0028 dps/sqrt(Hz) x pi/180.
+#: An earlier revision carried 2.7e-4, which is 5.5x too large; every estimator
+#: result downstream of the gyroscope depends on this conversion being right.
+IMU_GYROSCOPE_NOISE_DENSITY_RADPS_PER_SQRT_HZ: float = 0.0028 * math.pi / 180.0
+#: DERIVED: datasheet 70 ug/sqrt(Hz) x 9.80665 m/s^2 per g.
+IMU_ACCELEROMETER_NOISE_DENSITY_MPS2_PER_SQRT_HZ: float = 70.0e-6 * 9.80665
+#: White noise density integrates to a random walk with the same coefficient.
+IMU_ANGLE_RANDOM_WALK_RAD_PER_SQRT_SECOND: float = IMU_GYROSCOPE_NOISE_DENSITY_RADPS_PER_SQRT_HZ
+IMU_VELOCITY_RANDOM_WALK_MPS_PER_SQRT_SECOND: float = (
+    IMU_ACCELEROMETER_NOISE_DENSITY_MPS2_PER_SQRT_HZ
+)
 IMU_GYROSCOPE_BIAS_INSTABILITY_RADPS: float = 1.1e-4
 IMU_ACCELEROMETER_BIAS_INSTABILITY_MPS2: float = 9.8e-4
 IMU_GYROSCOPE_SCALE_FACTOR_DRIFT_FRACTIONS: float = 0.001
@@ -109,8 +118,8 @@ def compute_thermal_noise_floor_dbm(
 ) -> float:
     """DERIVED: -174 + 10*log10(B) + NF.
 
-    With the nRF21540's 2.5 dB noise figure this gives -118.42 dBm at 203.125 kHz
-    and -109.39 dBm at 1625 kHz.
+    With the nRF21540's 2.7 dB noise figure this gives -118.22 dBm at 203.125 kHz
+    and -109.19 dBm at 1625 kHz.
     """
     return BOLTZMANN_NOISE_DENSITY_DBM_PER_HZ + 10.0 * math.log10(bandwidth_hz) + noise_figure_db
 

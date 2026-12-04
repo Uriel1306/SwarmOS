@@ -52,14 +52,14 @@ def _registry_with_emitter(
 # --- thermal floor --------------------------------------------------------
 def should_ComputeMinusOneEighteenDbm_When_BandwidthIs203kHz() -> None:
     registry = _registry_with_emitter(0.0, is_emitter_active=False)
-    assert abs(registry.receiver_thermal_noise_floors_dbm[0] - (-118.42)) < 0.01
+    assert abs(registry.receiver_thermal_noise_floors_dbm[0] - (-118.22)) < 0.01
 
 
 def should_ComputeMinusOneZeroNineDbm_When_BandwidthIs1625kHz() -> None:
     registry = _registry_with_emitter(
         0.0, receiver_bandwidth_index=_WIDE_BANDWIDTH_INDEX, is_emitter_active=False
     )
-    assert abs(registry.receiver_thermal_noise_floors_dbm[0] - (-109.39)) < 0.01
+    assert abs(registry.receiver_thermal_noise_floors_dbm[0] - (-109.19)) < 0.01
 
 
 def should_RiseByThreeDbPerBandwidthDoubling_When_BandwidthWidened() -> None:

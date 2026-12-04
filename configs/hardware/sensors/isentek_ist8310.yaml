@@ -1,0 +1,26 @@
+# iSentek IST8310 3-axis magnetometer.
+profile_identifier: isentek_ist8310
+profile_kind: magnetometer
+profile_role: default
+part_number: IST8310
+parameters:
+  horizontal_axis_range_teslas:
+    value: 1.6e-3
+    source_kind: datasheet
+    source_reference: "iSentek IST8310 datasheet V1.8, dynamic range X/Y"
+    note: "+/-1600 uT."
+  vertical_axis_range_teslas:
+    value: 2.5e-3
+    source_kind: datasheet
+    source_reference: "iSentek IST8310 datasheet V1.8, dynamic range Z"
+    note: "+/-2500 uT."
+  resolution_teslas:
+    value: 3.0e-7
+    source_kind: datasheet
+    source_reference: "iSentek IST8310 datasheet V1.8, resolution"
+    note: "0.3 uT/LSB."
+  quantisation_noise_teslas:
+    value: 8.660254037844386e-08
+    source_kind: derived
+    source_reference: "resolution / sqrt(12), iSentek IST8310 datasheet V1.8"
+    note: "A lower bound. iSentek publishes no noise density; the ~150 nT/sqrt(Hz) in trade listings is unconfirmed."

@@ -1,0 +1,41 @@
+# 6S1P pack of Molicel INR-21700-P42A cells. Minimum ratings, not typical.
+profile_identifier: molicel_inr21700_p42a_6s1p
+profile_kind: battery_pack
+profile_role: default
+part_number: Molicel INR-21700-P42A (6S1P)
+parameters:
+  series_cell_counts:
+    value: 6
+    source_kind: design_choice
+    source_reference: "SwarmOS v3.0 master specification, section 7.2 (6S pack comparison)"
+  cell_nominal_voltage_volts:
+    value: 3.6
+    source_kind: datasheet
+    source_reference: "Molicel INR21700P42A product data sheet V4 (80092)"
+  cell_charge_cutoff_voltage_volts:
+    value: 4.2
+    source_kind: datasheet
+    source_reference: "Molicel INR21700P42A product data sheet V4 (80092), CC-CV to 4.2 V"
+  cell_discharge_cutoff_voltage_volts:
+    value: 2.5
+    source_kind: datasheet
+    source_reference: "Molicel INR21700P42A product data sheet V4 (80092)"
+  cell_capacity_ampere_hours:
+    value: 4.0
+    source_kind: datasheet
+    source_reference: "Molicel INR21700P42A product data sheet V4 (80092)"
+    note: "Minimum capacity; typical is 4.2 Ah."
+  cell_internal_resistance_ohms:
+    value: 0.010
+    source_kind: secondary_source
+    source_reference: "18650batterystore.com P42A listing, AC impedance at 1 kHz"
+    note: "The public Molicel sheet does not show the resistance table; AC figure, sag optimistic."
+  cell_maximum_continuous_current_amperes:
+    value: 45.0
+    source_kind: datasheet
+    source_reference: "Molicel INR21700P42A product data sheet V4 (80092)"
+  pack_mass_kilograms:
+    value: 0.420
+    source_kind: derived
+    source_reference: "6 x 70 g max cell weight, Molicel INR21700P42A data sheet V4 (80092)"
+    note: "Cells only; excludes wiring, BMS and wrap."

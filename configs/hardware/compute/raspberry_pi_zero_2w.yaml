@@ -1,0 +1,34 @@
+# Raspberry Pi Zero 2 W, no NPU. Light profile. No manufacturer publishes inference
+# latency for this workload, so the benchmark figures are the v3.0 specification's.
+profile_identifier: raspberry_pi_zero_2w
+profile_kind: compute_module
+profile_role: default
+part_number: Raspberry Pi Zero 2 W
+parameters:
+  module_mass_kilograms:
+    value: 0.015
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.1"
+    note: "Bare board is about 10 g (retailer listings); 15 g includes mounting."
+  power_minimum_watts:
+    value: 1.5
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.1 (average power)"
+  power_maximum_watts:
+    value: 1.5
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.1 (average power)"
+    note: "Reviews measure 580 mA at 5 V (2.9 W) under full CPU stress."
+  inference_latency_minimum_ns:
+    value: 180000000
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.1"
+  inference_latency_maximum_ns:
+    value: 250000000
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.1"
+  inference_rate_hz:
+    value: 4.0
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.1 (4-5 Hz)"
+    note: "Lower bound chosen: 250 ms is an exact multiple of the 0.5 ms base tick."

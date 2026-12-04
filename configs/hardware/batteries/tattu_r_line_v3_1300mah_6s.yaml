@@ -1,0 +1,40 @@
+# Tattu R-Line v3.0 1300 mAh 6S 120C LiPo. Comparison only: Tattu publishes no
+# internal resistance, so the operator must supply a measured figure to run it.
+profile_identifier: tattu_r_line_v3_1300mah_6s
+profile_kind: battery_pack
+profile_role: comparison
+part_number: Tattu R-Line Version 3.0 1300mAh 6S1P 120C
+parameters:
+  series_cell_counts:
+    value: 6
+    source_kind: datasheet
+    source_reference: "Tattu R-Line v3.0 product listing, 6S1P 22.2 V"
+  cell_nominal_voltage_volts:
+    value: 3.7
+    source_kind: datasheet
+    source_reference: "Tattu R-Line v3.0 product listing, 22.2 V / 6 cells"
+  cell_charge_cutoff_voltage_volts:
+    value: 4.2
+    source_kind: design_choice
+    source_reference: "Conventional LiPo full-charge voltage; not stated on the Tattu listing"
+  cell_discharge_cutoff_voltage_volts:
+    value: 3.0
+    source_kind: design_choice
+    source_reference: "Conventional LiPo discharge floor; not stated on the Tattu listing"
+  cell_capacity_ampere_hours:
+    value: 1.3
+    source_kind: datasheet
+    source_reference: "Tattu R-Line v3.0 product listing, 1300 mAh"
+  cell_internal_resistance_ohms:
+    value: null
+    source_kind: unverified
+    source_reference: ""
+    note: "Not published by Tattu. Measure the pack and override before use."
+  cell_maximum_continuous_current_amperes:
+    value: 156.0
+    source_kind: derived
+    source_reference: "120C continuous x 1.3 Ah, Tattu R-Line v3.0 product listing"
+  pack_mass_kilograms:
+    value: 0.208
+    source_kind: secondary_source
+    source_reference: "Retailer listings (Progressive RC, Adorama), 208 g +/- 20 g"

@@ -23,19 +23,20 @@ def should_ApplyTwentyDbmTransmitPower_When_FrontEndModuleEnabled() -> None:
     assert datasheets.FRONT_END_TRANSMIT_POWER_DBM == 20.0
 
 
-def should_ApplyTwoPointFiveDbNoiseFigure_When_NoiseFloorComputed() -> None:
-    assert datasheets.FRONT_END_RECEIVER_NOISE_FIGURE_DB == 2.5
+def should_ApplyTwoPointSevenDbNoiseFigure_When_NoiseFloorComputed() -> None:
+    """Nordic's own 2.7 dB, not the 2.5 dB a distributor listing carries."""
+    assert datasheets.FRONT_END_RECEIVER_NOISE_FIGURE_DB == 2.7
 
 
 def should_ComputeMinusOneEighteenDbm_When_BandwidthIs203kHz() -> None:
     assert datasheets.compute_thermal_noise_floor_dbm(203_125.0) == pytest.approx(
-        -118.42, abs=0.01
+        -118.22, abs=0.01
     )
 
 
 def should_ComputeMinusOneZeroNineDbm_When_BandwidthIs1625kHz() -> None:
     assert datasheets.compute_thermal_noise_floor_dbm(1_625_000.0) == pytest.approx(
-        -109.39, abs=0.01
+        -109.19, abs=0.01
     )
 
 
@@ -51,10 +52,10 @@ def should_ReproduceMinusOneZeroThreeDbm_When_SF7At1625kHz() -> None:
 def should_ProduceNegativeRequiredSnr_When_SpreadingFactorIsTwelve() -> None:
     """Long-range configurations demodulate below the noise floor; short ones do not."""
     assert datasheets.compute_required_signal_to_noise_ratio_db(12, 203_125.0) == pytest.approx(
-        -13.58, abs=0.05
+        -13.78, abs=0.05
     )
     assert datasheets.compute_required_signal_to_noise_ratio_db(7, 1_625_000.0) == pytest.approx(
-        6.39, abs=0.05
+        6.19, abs=0.05
     )
 
 

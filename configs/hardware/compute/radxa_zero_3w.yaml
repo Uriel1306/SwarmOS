@@ -1,0 +1,33 @@
+# Radxa Zero 3W / Rockchip RK3566, 0.8 TOPS INT8 NPU. Balanced profile.
+profile_identifier: radxa_zero_3w
+profile_kind: compute_module
+profile_role: default
+part_number: Radxa Zero 3W (RK3566)
+parameters:
+  module_mass_kilograms:
+    value: 0.025
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.1"
+    note: "Radxa publishes no mass; the product brief gives 65 x 30 mm."
+  power_minimum_watts:
+    value: 2.5
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.1 (NPU under load)"
+  power_maximum_watts:
+    value: 3.5
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.1 (NPU under load)"
+    note: "Radxa product brief specifies a 5 V / 2 A supply (10 W ceiling)."
+  inference_latency_minimum_ns:
+    value: 50000000
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.1"
+  inference_latency_maximum_ns:
+    value: 66700000
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.1"
+  inference_rate_hz:
+    value: 16.0
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.1"
+    note: "62.5 ms, an exact multiple of the 0.5 ms base tick."

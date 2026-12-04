@@ -1,0 +1,24 @@
+# PixArt PMW3901MB-TXQT far-field optical flow sensor.
+profile_identifier: pixart_pmw3901mb
+profile_kind: optical_flow_sensor
+profile_role: default
+part_number: PMW3901MB-TXQT
+parameters:
+  field_of_view_radians:
+    value: 0.7330382858376184
+    source_kind: secondary_source
+    source_reference: "Pimoroni and EPS Global PMW3901 listings, 42 degree view angle"
+    note: "42 degrees x pi/180."
+  minimum_working_distance_meters:
+    value: 0.080
+    source_kind: datasheet
+    source_reference: "PixArt PMW3901MB-TXQT datasheet, working range 80 mm to infinity"
+  maximum_angular_rate_radps:
+    value: 7.4
+    source_kind: secondary_source
+    source_reference: "Pimoroni and EPS Global PMW3901 listings, speed 7.4 rad/s"
+  measurement_rate_hz:
+    value: 100.0
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.2 (100-200 Hz)"
+    note: "Lower bound; 10 ms is an exact multiple of the 0.5 ms base tick. PixArt states no frame rate publicly."

@@ -114,7 +114,7 @@ def should_MatchTheDatasheetTable_When_EverySensitivityCompared() -> None:
 
 
 def should_ReproduceThermalFloors_When_EveryBandwidthTabulated() -> None:
-    expected = (-118.42, -115.41, -112.40, -109.39)
+    expected = (-118.22, -115.21, -112.20, -109.19)
     for bandwidth_index, expected_floor_dbm in enumerate(expected):
         assert abs(_TABLES.thermal_noise_floors_dbm[bandwidth_index] - expected_floor_dbm) < 0.01
 
@@ -149,7 +149,7 @@ def should_DemodulateBelowNoiseFloor_When_SpreadingFactorIsTwelve() -> None:
     )
     assert _TABLES.required_signal_to_noise_ratios_db[wide_row, _WIDE_BANDWIDTH_INDEX] > 0.0
     assert abs(
-        _TABLES.required_signal_to_noise_ratios_db[narrow_row, _NARROW_BANDWIDTH_INDEX] - (-13.58)
+        _TABLES.required_signal_to_noise_ratios_db[narrow_row, _NARROW_BANDWIDTH_INDEX] - (-13.78)
     ) < 0.05
 
 

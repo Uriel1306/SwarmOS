@@ -1,0 +1,15 @@
+# Bosch Sensortec BMP388 barometric pressure sensor.
+profile_identifier: bosch_bmp388
+profile_kind: barometer
+profile_role: default
+part_number: BMP388
+parameters:
+  relative_pressure_accuracy_pascals:
+    value: 8.0
+    source_kind: datasheet
+    source_reference: "Bosch BST-BMP388-DS001 v1.1, relative accuracy"
+    note: "Typ. +/-8 Pa, equivalent to +/-0.66 m (900-1100 hPa, 25-40 C). v3.0 section 7.2 says +/-8 cm, which is a unit slip."
+  pressure_noise_pascals:
+    value: 0.03
+    source_kind: datasheet
+    source_reference: "Bosch BST-BMP388-FL000 product flyer, noise at lowest bandwidth, highest resolution"

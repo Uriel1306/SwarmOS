@@ -1,0 +1,42 @@
+# 6S1P pack of Samsung SDI INR21700-50S cells. Minimum ratings, not typical.
+profile_identifier: samsung_inr21700_50s_6s1p
+profile_kind: battery_pack
+profile_role: default
+part_number: Samsung SDI INR21700-50S (6S1P)
+parameters:
+  series_cell_counts:
+    value: 6
+    source_kind: design_choice
+    source_reference: "SwarmOS v3.0 master specification, section 7.2 (6S pack comparison)"
+  cell_nominal_voltage_volts:
+    value: 3.6
+    source_kind: datasheet
+    source_reference: "Samsung SDI INR21700-50S product specification (Sep 2020)"
+  cell_charge_cutoff_voltage_volts:
+    value: 4.2
+    source_kind: datasheet
+    source_reference: "Samsung SDI INR21700-50S product specification (Sep 2020)"
+  cell_discharge_cutoff_voltage_volts:
+    value: 2.5
+    source_kind: datasheet
+    source_reference: "Samsung SDI INR21700-50S product specification (Sep 2020)"
+  cell_capacity_ampere_hours:
+    value: 4.8
+    source_kind: datasheet
+    source_reference: "Samsung SDI INR21700-50S product specification (Sep 2020)"
+    note: "Minimum capacity; typical is 5.0 Ah."
+  cell_internal_resistance_ohms:
+    value: 0.014
+    source_kind: datasheet
+    source_reference: "Samsung SDI INR21700-50S product specification (Sep 2020), AC impedance"
+    note: "<=14 mOhm at 1 kHz AC. DC resistance under load is higher, so voltage sag is optimistic."
+  cell_maximum_continuous_current_amperes:
+    value: 25.0
+    source_kind: datasheet
+    source_reference: "Samsung SDI INR21700-50S product specification, without temperature cut-off"
+    note: "45 A is quoted only with an 80 C temperature cut-off; the lower figure is used."
+  pack_mass_kilograms:
+    value: 0.432
+    source_kind: derived
+    source_reference: "6 x 72.0 g max cell weight (distributor transcription of the Samsung sheet)"
+    note: "Cells only; excludes wiring, BMS and wrap."

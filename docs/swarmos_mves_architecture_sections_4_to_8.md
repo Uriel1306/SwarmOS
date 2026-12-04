@@ -63,14 +63,14 @@ Raw oscillator skew gives metre-to-decametre errors, which is unusable. This is 
 
 **Link budget context.** nRF21540 at +20 dBm, 2 dBi antennas each end, 2.44 GHz: free-space path loss is `20·log₁₀(d_meters) + 40.2 dB`, giving `p_rx` of −36.2 dBm at 10 m, −56.2 dBm at 100 m and −76.2 dBm at 1000 m. Against the SF12 floor that is 55.8 dB of margin at a kilometre. The MVES is therefore **interference-limited, not range-limited**, which is why the rf model's fidelity budget is spent on interference aggregation rather than on propagation.
 
-Thermal floors with the nRF21540's 2.5 dB noise figure, `−174 + 10·log₁₀(B) + 2.5`:
+Thermal floors with the nRF21540's 2.7 dB noise figure (Nordic PS v1.2), `−174 + 10·log₁₀(B) + 2.7`:
 
 | Bandwidth | Thermal floor | Datasheet sensitivity | Implied required snr |
 | --- | --- | --- | --- |
-| 203.125 kHz | −118.42 dBm | −132 dBm @ SF12 | −13.6 dB |
-| 406.25 kHz | −115.41 dBm | −126 dBm @ SF10 | −10.6 dB |
-| 812.5 kHz | −112.40 dBm | −114 dBm @ SF8 | −1.6 dB |
-| 1625 kHz | −109.39 dBm | −103 dBm @ SF7 | +6.4 dB |
+| 203.125 kHz | −118.22 dBm | −132 dBm @ SF12 | −13.8 dB |
+| 406.25 kHz | −115.21 dBm | −126 dBm @ SF10 | −10.8 dB |
+| 812.5 kHz | −112.20 dBm | −114 dBm @ SF8 | −1.8 dB |
+| 1625 kHz | −109.19 dBm | −103 dBm @ SF7 | +6.2 dB |
 
 The derived `required_signal_to_noise_ratios_db` column folds in implementation loss and so is not a pure demodulation threshold. `evaluate_packet_error_probability` therefore applies **both** gates and takes the more conservative: absolute received power against `receiver_sensitivity_floors_dbm`, and snr margin against the aggregate noise floor. On a clean channel the first gate binds and the engine reproduces the datasheet exactly; under interference the second binds and the engine models the degradation. `should_ReproduceDatasheetSensitivity_When_ChannelIsClean` pins the first behaviour.
 
@@ -313,7 +313,7 @@ No CBBA, no auction, no consensus. Every node runs the same pure function over i
 | `transceiver_turnaround_delay_bounds_ns` | `int64` | `(2,)` | SX1280 rx/tx turnaround. |
 | `ranging_engine_calibration_offsets_ns` | `int64` | `(spreading_factor_counts, bandwidth_counts)` | SX1280 ranging calibration per configuration; omitting it is a fixed range bias. |
 | `transmit_powers_dbm` | `float64` | `(1,)` | nRF21540 PA, +20 dBm. |
-| `receiver_noise_figures_db` | `float64` | `(1,)` | nRF21540 LNA, 2.5 dB. |
+| `receiver_noise_figures_db` | `float64` | `(1,)` | nRF21540 LNA, 2.7 dB. |
 | `antenna_gain_pattern_tables_db` | `float32` | `(elevation_bin_counts, azimuth_bin_counts)` | `float32`: read `O(N²)` times per slot, so halving the footprint keeps it in L2. The dipole null is a real zero in this table. |
 | `imu_error_parameter_table` | `float64` | `(10,)` | ICM-42688-P: arw, vrw, bias instability, scale-factor drift, noise density, bandwidth, saturation, quantisation. |
 | `optical_flow_parameter_table` | `float64` | `(6,)` | Flow noise, quality threshold, field of view, maximum rate. |
@@ -328,6 +328,23 @@ No CBBA, no auction, no consensus. Every node runs the same pure function over i
 | `cadence_lane_table_ns` | `int64` | `(cadence_lane_counts, 3)` | Period in base ticks, phase offset, ordinal priority. The priority column guarantees the §0 lane order rather than registration order. |
 | `state_scaling_factors` | `float64` | `(17,)` | The §4.6 non-dimensionalising vector. |
 | `random_stream_identifiers` | `uint32` | `(random_stream_counts,)` | Keys the counter-based generator with `(global_seed, stream_identifier, frame_index, entity_id)`, so draws are invariant to iteration order and `prange` cannot change a result. |
+
+### 4.9 Hardware profiles and parameter provenance (v3.0 §7)
+
+Component parameters are loaded from `configs/hardware/<kind>/<part>.yaml` by `application.hardware_profile_loader` into frozen `domain.hardware_profiles.HardwareProfile` objects. Every parameter carries `value` (SI, unit in the key), `source_kind` (`datasheet`, `secondary_source`, `specification`, `derived`, `design_choice`, `unverified`) and `source_reference`. Source documents and extraction notes live in `docs/datasheets/raw|extracted/`.
+
+`application.hardware_profile_checks.validate_hardware_profile` runs at assembly and raises `ERR_PARAMETER_SOURCE_UNVERIFIED` when a required parameter is missing, unverified, unreferenced, non-finite, or not one the profile kind defines. Every `profile_role: default` profile passes with no override; `comparison` profiles (the Tattu 6S LiPo, whose internal resistance is unpublished) need an operator-supplied value.
+
+| Kind | Default profiles | Notable caveat |
+| --- | --- | --- |
+| Crystal oscillator | Epson TG2016SMN (±0.5 ppm), Abracon ASTX-H11 (±2.5 ppm) | ASTX-H11 is rated −30 to +75 °C only |
+| Battery pack (6S1P) | Samsung INR21700-50S, Molicel P42A | Resistances are 1 kHz AC figures, so modelled sag is optimistic |
+| Compute module | Raspberry Pi Zero 2 W, Radxa Zero 3W, Jetson Orin Nano | Latency, mass and power are v3.0 §7.1 benchmarks; Orin cadence is 62.5 Hz to stay on the 0.5 ms lattice |
+| IMU | TDK ICM-42688-P | Gyro noise 0.0028 dps/√Hz = 4.887 × 10⁻⁵ rad/s/√Hz; bias instability is not published by TDK |
+| Barometer | Bosch BMP388 | Relative accuracy ±8 Pa ≈ ±0.66 m, not ±8 cm |
+| Magnetometer | iSentek IST8310 | No published noise density; quantisation noise is the floor |
+| Optical flow | PixArt PMW3901MB | 42° FOV and 7.4 rad/s from distributor listings |
+| Radio power | SX1280 + nRF21540 | Noise figure 2.7 dB (Nordic PS v1.2, not the 2.5 dB distributor figure); thermal model uses dissipated power `V·I − P_rf` |
 
 ---
 
@@ -383,6 +400,7 @@ Three severities, and nothing else. **ABORT** raises `SimulationError` above the
 | `ERR_GUARD_TIME_BELOW_CLOCK_BOUND` | ABORT (assembly) | `GUARD_TIME_NS` below the worst-case offset error from the oscillator bound over the sync timeout | Abort. Stops a scenario producing collisions that are an artefact of an impossible guard band |
 | `ERR_STATE_PACKET_EXCEEDS_SIXTEEN_BYTES` | ABORT (assembly) | Serialised state packet over budget | Abort. One extra byte invalidates every Finding 1 number |
 | `ERR_PARAMETER_OUT_OF_DATASHEET_RANGE` | ABORT (assembly) | A parameter falls outside its datasheet-admissible interval | Abort with the parameter path and the interval |
+| `ERR_PARAMETER_SOURCE_UNVERIFIED` | ABORT (assembly) | A hardware-profile parameter is missing, unverified, unreferenced or non-finite | Abort naming the profile, part number, parameter and reason. A number nobody can trace is not a result |
 | `ERR_SEED_SPECIFICATION_INCOMPLETE` | ABORT (assembly) | A random stream is uncovered by the seed specification | Abort. An uncovered stream is an unreproducible run |
 | `ERR_TDMA_SLOT_COLLISION` | COUNT | Windows overlap beyond the guard | Capture rule: deliver the stronger signal if the signal-to-interference ratio clears the capture threshold, else lose both. Never aborts — this is a finding, not a defect |
 | `ERR_EKF_COVARIANCE_DIVERGED` | DEGRADE | Trace threshold or nis test fails past its dwell | Reinitialise covariance to the tuning diagonal, zero the error state, drop `fallback_navigation_mode` to dead reckoning. The **nominal state is not reset**: an inflated estimate beats no estimate |
@@ -899,7 +917,7 @@ The ordering principle is that each phase ends in something **runnable and obser
 | --- | --- |
 | `compute_time_on_air_ns` and the assembly airtime check | Datasheet table reproduced; Finding 1 enforced by `ERR_PACKET_EXCEEDS_SLOT_AIRTIME` |
 | `compute_rf_link_budget`, antenna pattern, fading | −56.2 dBm at 100 m; dipole null produces a real outage |
-| `compute_aggregate_noise_floor_dbm`, interference emitters | −118.4 dBm at 203.125 kHz and −109.4 dBm at 1625 kHz; wideband emitter delivers measurably less into the narrow channel |
+| `compute_aggregate_noise_floor_dbm`, interference emitters | −118.2 dBm at 203.125 kHz and −109.2 dBm at 1625 kHz; wideband emitter delivers measurably less into the narrow channel |
 | `evaluate_packet_error_probability` with both §0 gates | Datasheet sensitivity reproduced on a clean channel |
 | `LocalClockModel` and its state machine | 4 µs drift over 2 s at 2 ppm; half-guard reached at 25 s for 10 ppm; `RX_ONLY_PROTECTED` exits only via `ACQUIRING` |
 | `resolve_tdma_slot_arbitration`, link ladder with layout switch | `packet_conservation.feature` green, including the SF12 layout change |

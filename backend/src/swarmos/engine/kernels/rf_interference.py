@@ -42,7 +42,7 @@ def compute_thermal_noise_floors_dbm(
 ) -> None:
     """`-174 + 10*log10(B) + NF` per receiver, from its current bandwidth.
 
-    -118.42 dBm at 203.125 kHz and -109.39 dBm at 1625 kHz.
+    -118.22 dBm at 203.125 kHz and -109.19 dBm at 1625 kHz.
     """
     for drone_index in range(drone_count_counts):
         if is_alive_flags[drone_index] == 0:

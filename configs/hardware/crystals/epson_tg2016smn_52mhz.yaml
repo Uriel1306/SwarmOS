@@ -1,0 +1,28 @@
+# Epson TG2016SMN TCXO, stability grade C. Values in SI; datasheet units in notes.
+profile_identifier: epson_tg2016smn_52mhz
+profile_kind: crystal_oscillator
+profile_role: default
+part_number: TG2016SMN 52.000000MHz (grade C)
+parameters:
+  nominal_frequency_hz:
+    value: 52.0e6
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.2 (52 MHz reference)"
+  frequency_temperature_stability_ppm:
+    value: 0.5
+    source_kind: datasheet
+    source_reference: "Epson TG2016SMN datasheet, fo-TC, grade C"
+    note: "+/-0.5 x 10^-6 max over -40 to +85 C. Grade F is +/-2.0 ppm."
+  operating_temperature_minimum_celsius:
+    value: -40.0
+    source_kind: datasheet
+    source_reference: "Epson TG2016SMN datasheet, fo-TC condition"
+  operating_temperature_maximum_celsius:
+    value: 85.0
+    source_kind: datasheet
+    source_reference: "Epson TG2016SMN datasheet, fo-TC condition"
+  first_year_aging_ppm:
+    value: 0.5
+    source_kind: datasheet
+    source_reference: "Epson TG2016SMN datasheet, frequency aging (1 year)"
+    note: "Epson states aging is estimated from environmental reliability tests."

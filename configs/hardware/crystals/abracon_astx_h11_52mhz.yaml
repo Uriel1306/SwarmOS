@@ -1,0 +1,29 @@
+# Abracon ASTX-H11 HCMOS TCXO.
+profile_identifier: abracon_astx_h11_52mhz
+profile_kind: crystal_oscillator
+profile_role: default
+part_number: ASTX-H11-52.000MHZ-T
+parameters:
+  nominal_frequency_hz:
+    value: 52.0e6
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.2 (ASTX-H11-52.000MHZ)"
+  frequency_temperature_stability_ppm:
+    value: 2.5
+    source_kind: datasheet
+    source_reference: "Abracon ASTX-H11 series datasheet, frequency stability vs temperature"
+    note: "+/-2.5 ppm; listed separately from the +/-2 ppm initial tolerance."
+  operating_temperature_minimum_celsius:
+    value: -30.0
+    source_kind: datasheet
+    source_reference: "Abracon ASTX-H11 series datasheet, operating temperature"
+    note: "Narrower than the TG2016SMN: -30 to +75 C, not -40 to +85 C."
+  operating_temperature_maximum_celsius:
+    value: 75.0
+    source_kind: datasheet
+    source_reference: "Abracon ASTX-H11 series datasheet, operating temperature"
+  first_year_aging_ppm:
+    value: 1.0
+    source_kind: secondary_source
+    source_reference: "Arrow listing ASTX-H11-20.000MHZ-T, aging +/-1 ppm first year"
+    note: "Read from a distributor listing of another frequency in the series."

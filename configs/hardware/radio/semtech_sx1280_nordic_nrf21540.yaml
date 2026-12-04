@@ -1,0 +1,41 @@
+# DC supply currents of the SX1280 transceiver and the nRF21540 front end. The
+# thermal model uses dissipated power: P_dc = V x I minus the radiated rf power.
+profile_identifier: semtech_sx1280_nordic_nrf21540
+profile_kind: radio_power
+profile_role: default
+part_number: SX1280 + nRF21540
+parameters:
+  supply_voltage_volts:
+    value: 3.3
+    source_kind: design_choice
+    source_reference: "3.3 V rail; inside SX1280 (1.8-3.7 V) and nRF21540 (1.7-3.6 V) supply ranges"
+  transceiver_transmit_current_amperes:
+    value: 0.024
+    source_kind: datasheet
+    source_reference: "Semtech SX1280 datasheet DS_SX1280-1_V2.2, transmit current at +12.5 dBm"
+  transceiver_transmit_power_dbm:
+    value: 12.5
+    source_kind: datasheet
+    source_reference: "Semtech SX1280 datasheet DS_SX1280-1_V2.2, maximum output power"
+  transceiver_receive_current_amperes:
+    value: 0.0082
+    source_kind: secondary_source
+    source_reference: "SX1280 receive current, sources quote 4.8-8.2 mA depending on mode and bandwidth"
+    note: "Highest quoted figure taken; it overstates receive heating rather than understating it."
+  front_end_transmit_current_amperes:
+    value: 0.110
+    source_kind: datasheet
+    source_reference: "Nordic nRF21540 product specification v1.2, TX current at +20 dBm"
+  front_end_transmit_power_dbm:
+    value: 20.0
+    source_kind: datasheet
+    source_reference: "Nordic nRF21540 product specification v1.2"
+  front_end_receive_noise_figure_db:
+    value: 2.7
+    source_kind: datasheet
+    source_reference: "Nordic nRF21540 product specification v1.2 and product brief v2.0, LNA noise figure"
+    note: "A DigiKey listing quotes 2.5 dB; the manufacturer figure is used."
+  front_end_receive_current_amperes:
+    value: 0.0029
+    source_kind: datasheet
+    source_reference: "Nordic nRF21540 product specification v1.2, RX current (LNA on)"

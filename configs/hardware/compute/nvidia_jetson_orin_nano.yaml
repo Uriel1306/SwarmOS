@@ -1,0 +1,33 @@
+# NVIDIA Jetson Orin Nano 8 GB module (or RK3588S class). Performance profile.
+profile_identifier: nvidia_jetson_orin_nano
+profile_kind: compute_module
+profile_role: default
+part_number: Jetson Orin Nano 8GB module
+parameters:
+  module_mass_kilograms:
+    value: 0.095
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.1 (including heatsink)"
+    note: "Module alone is about 28 g (Waveshare listing); the heatsink dominates."
+  power_minimum_watts:
+    value: 10.0
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.1"
+    note: "NVIDIA module datasheet lists 7 W and 15 W power modes; 10 W is a mid setting."
+  power_maximum_watts:
+    value: 15.0
+    source_kind: datasheet
+    source_reference: "NVIDIA Jetson Orin Nano series modules datasheet, 8 GB module power"
+  inference_latency_minimum_ns:
+    value: 8000000
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.1"
+  inference_latency_maximum_ns:
+    value: 15000000
+    source_kind: specification
+    source_reference: "SwarmOS v3.0 master specification, section 7.1"
+  inference_rate_hz:
+    value: 62.5
+    source_kind: design_choice
+    source_reference: "SwarmOS v3.0 master specification, section 7.1 (60+ Hz)"
+    note: "62.5 Hz (16 ms) instead of 60 Hz: 16.67 ms is not a multiple of the 0.5 ms base tick."

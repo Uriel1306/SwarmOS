@@ -1,0 +1,41 @@
+# TDK InvenSense ICM-42688-P 6-axis IMU. SI values; datasheet units in notes.
+profile_identifier: tdk_icm42688p
+profile_kind: inertial_measurement_unit
+profile_role: default
+part_number: ICM-42688-P
+parameters:
+  gyroscope_noise_density_radps_per_sqrt_hz:
+    value: 4.8869219055841225e-05
+    source_kind: datasheet
+    source_reference: "TDK ICM-42688-P datasheet DS-000347, gyroscope rate noise spectral density"
+    note: "0.0028 dps/sqrt(Hz) x pi/180."
+  accelerometer_noise_density_mps2_per_sqrt_hz:
+    value: 6.864655e-04
+    source_kind: datasheet
+    source_reference: "TDK ICM-42688-P datasheet DS-000347, accelerometer noise spectral density"
+    note: "70 ug/sqrt(Hz) x 9.80665."
+  gyroscope_initial_zero_rate_offset_radps:
+    value: 0.008726646259971648
+    source_kind: datasheet
+    source_reference: "TDK ICM-42688-P datasheet DS-000347, initial zero-rate offset tolerance"
+    note: "+/-0.5 dps."
+  gyroscope_offset_temperature_coefficient_radps_per_kelvin:
+    value: 8.726646259971648e-05
+    source_kind: datasheet
+    source_reference: "TDK InvenSense ICM-42688-P product page, gyroscope offset temperature stability"
+    note: "+/-5 mdps/C."
+  accelerometer_offset_temperature_coefficient_mps2_per_kelvin:
+    value: 0.00980665
+    source_kind: secondary_source
+    source_reference: "ICM-42688-P datasheet DS-000347 rev 1.2 (distributor copy), zero-g level change vs temperature"
+    note: "+/-1.0 mg/C, -40 to +85 C. Not confirmed against the current revision 1.8/1.9."
+  gyroscope_full_scale_radps:
+    value: 34.90658503988659
+    source_kind: datasheet
+    source_reference: "TDK ICM-42688-P datasheet DS-000347, gyroscope full-scale range"
+    note: "+/-2000 dps."
+  accelerometer_full_scale_mps2:
+    value: 156.9064
+    source_kind: datasheet
+    source_reference: "TDK ICM-42688-P datasheet DS-000347, accelerometer full-scale range"
+    note: "+/-16 g."
